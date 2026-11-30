@@ -31,7 +31,7 @@
   let _baseBufferPromise = null;
   function loadBaseTemplate() {
     if (!_baseBufferPromise) {
-      _baseBufferPromise = fetch('template-base.xlsx').then(res => {
+      _baseBufferPromise = fetch(window.TEMPLATE_BASE_URL || 'template-base.xlsx').then(res => {   // TEMPLATE_BASE_URL: andere pagina's (Holland/Smit integration)
         if (!res.ok) throw new Error('template-base.xlsx kon niet geladen worden (status ' + res.status + ')');
         return res.arrayBuffer();
       });

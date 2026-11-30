@@ -56,3 +56,17 @@ html[data-theme="light"]{ --pv-own-bg:#E2E8F3; --pv-own-hd:#1e3a6e; --pv-rel-bg:
 .pv-table th.pv-cmp{z-index:3}
 .pv-table tbody td.pv-cmp{background:var(--navy-mid,#0F2040)}
 html[data-theme="light"] .pv-table tbody td.pv-cmp{background:#F4F1FA}
+
+/* ── Tabs + Cubage → itemlijst ── */
+.pv-tabs{display:flex;gap:.4rem;margin:.2rem 0 .9rem;border-bottom:1px solid rgba(127,150,190,.25)}
+.pv-tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--pv-fg);font-family:var(--mono,'JetBrains Mono',monospace);font-size:.72rem;padding:.45rem .7rem;cursor:pointer}
+.pv-tab.active{color:var(--pv-strong);border-bottom-color:var(--teal,#00B4D8);font-weight:700}
+.cb-drop{border:2px dashed rgba(127,150,190,.35);border-radius:10px;padding:1rem;text-align:center;cursor:pointer;color:var(--pv-fg);font-size:.8rem;margin-bottom:.8rem}
+.cb-drop.drag{border-color:var(--teal,#00B4D8);background:rgba(0,180,216,.06)}
+.pv-table td.cb-warn{color:var(--pv-bad);white-space:normal;min-width:220px;max-width:340px}
+.pv-table td.cb-ok{color:var(--pv-ok)}
+.pv-table.cb-table tr th{top:0}
+.pv-table.cb-table td{max-width:200px}
+.pv-table td.cb-warn{overflow:visible;text-overflow:clip;white-space:normal;min-width:260px}
+#tab-cubage .pv-muted{font-size:.68rem;color:var(--muted,#6b7a99)}
+.pv-table.cb-table td.cb-warn{max-width:none;min-width:300px}

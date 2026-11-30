@@ -3,19 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Royal IHC — Partnummer-vergelijker</title>
+<title>Royal IHC — Holland/Smit integration</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/nav.css">
 <link rel="stylesheet" href="../PO-Matcher/styles.css">
-<link rel="stylesheet" href="styles.css?v=20261123e">
+<link rel="stylesheet" href="styles.css?v=20261130d">
 </head>
 <body>
 <script src="../shared/site-gate.js"></script>
 
 <div class="site-wrapper">
   <section class="content-panel">
-    <div class="section-head"><span class="red-mark"></span>Partnummer-vergelijker</div>
+    <div class="section-head"><span class="red-mark"></span>Holland/Smit integration</div>
+    <nav class="pv-tabs" aria-label="Onderdelen">
+      <button type="button" class="pv-tab active" data-tab="vergelijker">🔗 Partnummer-vergelijker</button>
+      <button type="button" class="pv-tab" data-tab="cubage">📦 Cubage → itemlijst</button>
+    </nav>
+
+    <div id="tab-vergelijker">
     <p class="pv-intro">Regels met een IHC-leverancier in het gekozen project, vergeleken met hetzelfde Part No in de bijbehorende subprojecten (en het hoofdproject). Gesorteerd op de grootste afwijking in leverdatum.</p>
 
     <div class="pv-source" id="pv-src">Bedrijfsbrede lijst laden…</div>
@@ -49,6 +55,32 @@
         <tbody id="pv-tbody"></tbody>
       </table>
     </div>
+    </div>
+
+    <div id="tab-cubage" hidden>
+      <p class="pv-intro">Zet een cubage-lijst van IHC Smit (Quick Report Project Shipment Cubage) om naar een itemlijst in de standaard template.
+        Per regel wordt het IHC-item opgezocht in de bedrijfsbrede lijst via <b>Customer PO no + Part No + de URC-code(s) tussen haakjes</b> in de omschrijving.
+        Een regel met meerdere URC's wordt gesplitst; dezelfde PO-regel in dezelfde collo wordt samengevoegd.</p>
+      <div class="cb-drop" id="cb-drop">
+        <input type="file" id="cb-file" accept=".xlsx,.xlsm,.xls" hidden>
+        <p><b>Sleep de cubage-lijst (.xlsx) hierheen</b> of klik om te kiezen</p>
+        <p class="pv-muted" id="cb-src">Nog geen bestand ingelezen.</p>
+      </div>
+      <div id="cb-result" hidden>
+        <div class="pv-summary" id="cb-sum"></div>
+        <div class="pv-bar">
+          <label class="pv-chk"><input type="checkbox" id="cb-onlywarn"> Alleen regels met een melding</label>
+          <button class="btn-val" id="cb-download">⬇ Itemlijst (.xlsx)</button>
+        </div>
+        <div class="pv-table-wrap">
+          <table class="pv-table cb-table">
+            <thead><tr><th>Delivery ref.</th><th>Project</th><th>IHC PO</th><th>Item</th><th>Omschrijving</th><th>Aantal</th><th>Mark/Label</th><th>Serial number</th><th>CoO</th><th>HS-code</th><th>Collo</th><th>Verpakking</th><th>L×B×H</th><th>Bruto</th><th>Netto</th><th>Inspectie</th><th>Melding</th></tr></thead>
+            <tbody id="cb-tbody"></tbody>
+          </table>
+        </div>
+        <p class="pv-muted" style="margin-top:.5rem">Verpakking: Box → Case, Non-packaged goods → Loose; Pallet/Crate/Carton/Skid/Reel/Bundle/Bag blijven gelijk. Afmetingen en gewichten staan alleen op de eerste regel van elke collo. Land van herkomst en HS-code komen uit de cubage-lijst, anders uit de bedrijfsbrede lijst.</p>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -56,6 +88,11 @@
 <script src="../shared/expediting-core.js?v=20261123c"></script>
 <script src="../shared/expediting-data.js?v=20261123c"></script>
 <script src="app.js?v=20261123f"></script>
+<script>window.TEMPLATE_BASE_URL = '../Itemlijst-Template-Generator/template-base.xlsx';</script>
+<script src="../shared/inspection-rules.js"></script>
+<script src="../Itemlijst-Template-Generator/template-generator.js?v=20261130"></script>
+<script src="../Itemlijst-Template-Generator/template-xlsx-writer.js?v=20261130"></script>
+<script src="cubage.js?v=20261130"></script>
 <script src="../shared/shared.js"></script>
 </body>
 </html>
