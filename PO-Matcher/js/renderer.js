@@ -252,6 +252,18 @@ function setLateSortCol(key) {
   renderLateItems();
 }
 
+// Knoppen boven de Late Items-tabel (index.html: setLateSort('asc'|'desc'|'date')).
+// Werden nog aangeroepen maar bestonden niet meer na de overstap naar sorteerbare kolommen.
+function setLateSort(mode) {
+  if (mode === 'date') { _lateSortCol = 'confirmed'; _lateSortDir = 'asc'; }
+  else { _lateSortCol = 'offset'; _lateSortDir = (mode === 'desc') ? 'desc' : 'asc'; }
+  ['asc', 'desc', 'date'].forEach(m => {
+    const b = document.getElementById('late-sort-' + m);
+    if (b) b.classList.toggle('active', m === mode);
+  });
+  renderLateItems();
+}
+
 // Robust date converter: handles JS Date objects, Excel serials, ISO strings,
 // European DD-MM-YYYY, and MM/DD/YYYY. Returns local-midnight Date or null.
 function _toDate(v) {

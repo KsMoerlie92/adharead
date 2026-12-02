@@ -90,21 +90,29 @@
       pieces.forEach(pc => {
         const warn = [];
         let e = null;
-        if (!exp.has(po)) warn.push(`PO ${po || '(leeg)'} niet in de bedrijfsbrede lijst`);
-        else if (!cands.length) warn.push(`Part No ${part} niet op PO ${po}`);
+        if (!exp.has(po)) warn.push(`PO ${po || '(leeg)'} niet in de bedrijfsbrede lijst (mogelijk volledig ontvangen/gesloten)`);
+        else if (!cands.length) warn.push(`Part No ${part} staat niet (meer) als open regel op PO ${po} — mogelijk al ontvangen/gesloten`);
         else {
           const byUrc = pc.urc ? cands.filter(c => trim(c['Unified Reference Code']) === pc.urc) : [];
           if (byUrc.length === 1) e = byUrc[0];
           else if (cands.length === 1) { e = cands[0]; if (pc.urc && trim(e['Unified Reference Code']) && trim(e['Unified Reference Code']) !== pc.urc) warn.push(`URC ${pc.urc} wijkt af van PO-regel (${trim(e['Unified Reference Code'])})`); }
           else warn.push(`${cands.length} PO-regels met Part No ${part}${pc.urc ? '; URC ' + pc.urc + ' niet eenduidig' : '; geen URC in omschrijving'} — kies handmatig`);
         }
-        const item = e ? `-${trim(e['Line No'])}-${trim(e['Release No'])}` : '';
+        let item = e ? `-${trim(e['Line No'])}-${trim(e['Release No'])}` : '';
+        // Geen open PO-regel gevonden: Item uit de cubage-lijst zelf overnemen (indien ingevuld)
+        const poRows = exp.get(po) || [];
+        if (!e && cubItem) {
+          const ci = cubItem.startsWith('-') ? cubItem : '-' + cubItem;
+          const other = poRows.find(x => `-${trim(x['Line No'])}-${trim(x['Release No'])}` === ci);
+          if (other && intStr(other['Part No']) !== part) warn.push(`Cubage-lijst noemt item ${ci}, maar die PO-regel heeft Part No ${intStr(other['Part No'])} — niet overgenomen`);
+          else { item = ci; warn.push(`Item ${ci} overgenomen uit de cubage-lijst — niet te controleren`); }
+        }
         if (e && cubItem && cubItem !== item) warn.push(`Cubage-lijst noemt item ${cubItem}; volgens PO/Part No/URC is het ${item}`);
         if (pc.qty !== Math.round(pc.qty)) warn.push(`aantal ${qty} niet gelijk te verdelen over ${urcs.length} URC's`);
         const first = hu && !firstOfHU.has(hu); if (hu) firstOfHU.add(hu);
         const C = r2 => trim(g(r, r2));
         rowsOut.push({
-          delivery: intStr(g(r, 'Shipment ID')), project: e ? trim(e['Sub Project ID']) : '', po, item, part,
+          delivery: intStr(g(r, 'Shipment ID')), project: e ? trim(e['Sub Project ID']) : (poRows[0] ? trim(poRows[0]['Sub Project ID']) : ''), po, item, part,
           desc: e ? trim(e['Description']) : desc.replace(/\s*\([^)]*\)\s*$/, ''), qty: pc.qty,
           uom: TemplateGenerator.normUom(C('UoM')) || 'Piece(s)',
           mark: pc.urc || (e ? trim(e['Unified Reference Code']) : ''),
