@@ -313,3 +313,10 @@ table.dt tfoot td { background: var(--grey-1); font-weight: 700; padding: 6px 8p
   .tbl-wrap { overflow: visible; }
   table.dt { min-width: 0; }
 }
+
+/* ---------- Gedeelde menubalk (shared/nav.css) ---------- */
+/* De vaste IHC-menubalk staat bovenaan; eigen balk en zijmenu plakken eronder. */
+html { scroll-padding-top: calc(var(--ihc-nav-h, 48px) + 80px); }
+.topbar { top: var(--ihc-nav-h, 48px); }
+.side { top: calc(var(--ihc-nav-h, 48px) + 76px); max-height: calc(100vh - var(--ihc-nav-h, 48px) - 90px); }
+@media print { .ihc-nav, .ihc-nav-spacer { display: none !important; } }
