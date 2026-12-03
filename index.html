@@ -85,8 +85,8 @@ a{text-decoration:none;color:inherit}
 .card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;
   overflow:hidden;box-shadow:var(--shadow);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift);border-color:#cdd9ec}
-.card-img{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#0F2040,#1e3a6e)}
-.card-img img{width:100%;height:100%;object-fit:cover;display:block}
+.card-img{position:relative;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#0F2040,#1e3a6e)}
+.card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .card-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,22,40,.35))}
 .card-badge{position:absolute;top:.7rem;left:.7rem;z-index:1;font-family:var(--mono);font-size:.58rem;font-weight:700;
   letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(10,22,40,.55);backdrop-filter:blur(4px);
@@ -242,7 +242,7 @@ html[data-theme="dark"] .brand-logo-dark{display:block}
     </div>
     <div class="grid">
       <a class="card" href="PO-Matcher/">
-        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/expediting-tool.png" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/expediting-tool.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="card-body">
           <div class="card-title">Expediting Tool</div>
           <p class="card-desc">Koppel de expeditinglijst aan de moederlijst en beheer late items, banden en OB-ophalen.</p>
@@ -250,7 +250,7 @@ html[data-theme="dark"] .brand-logo-dark{display:block}
         </div>
       </a>
       <a class="card" href="Expediting-Mailer/">
-        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/expediting-mailer.png" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/expediting-mailer.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="card-body">
           <div class="card-title">Expediting Mailer</div>
           <p class="card-desc">Stel expediting-mails op per order of per regel — straks met slimme template-generatie.</p>
@@ -266,7 +266,7 @@ html[data-theme="dark"] .brand-logo-dark{display:block}
         </div>
       </a>
       <a class="card" href="Partnummer-Vergelijker/">
-        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/partnummer-vergelijker.png" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-img"><span class="card-badge">Expediting</span><img src="img/partnummer-vergelijker.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="card-body">
           <div class="card-title">Holland/Smit integration</div>
           <p class="card-desc">Vergelijk partnummers van IHC-leveranciers met de leverdatum in gerelateerde projecten, en zet cubage-lijsten van IHC Smit om naar een itemlijst.</p>
@@ -293,10 +293,18 @@ html[data-theme="dark"] .brand-logo-dark{display:block}
     </div>
     <div class="grid">
       <a class="card" href="Legplan/">
-        <div class="card-img"><span class="card-badge">Shipment</span><img src="img/logistic-portal.png" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-img"><span class="card-badge">Shipment</span><img src="img/logistic-portal.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="card-body">
           <div class="card-title">Logistic Portal</div>
           <p class="card-desc">Legplan &amp; CIPL: containerindeling, documentgeneratie en shipment-informatie met HS-controle.</p>
+          <span class="card-cta">Openen <svg><use href="#chev"/></svg></span>
+        </div>
+      </a>
+      <a class="card" href="Transportaanvraag/">
+        <div class="card-img"><span class="card-badge">Shipment</span><img src="img/transportaanvraag.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-body">
+          <div class="card-title">Transportaanvraag</div>
+          <p class="card-desc">Vraag transport aan bij Shipping: het formulier toont per route en zending de juiste vragen en documenten.</p>
           <span class="card-cta">Openen <svg><use href="#chev"/></svg></span>
         </div>
       </a>
@@ -309,7 +317,7 @@ html[data-theme="dark"] .brand-logo-dark{display:block}
         </div>
       </a>
       <a class="card" href="Itemlijst-Validator/">
-        <div class="card-img"><span class="card-badge">Validatie</span><img src="img/itemlijst-validator.png" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+        <div class="card-img"><span class="card-badge">Validatie</span><img src="img/itemlijst-validator.jpg" alt="" loading="lazy" onerror="this.style.display='none'"></div>
         <div class="card-body">
           <div class="card-title">Itemlijst Validator</div>
           <p class="card-desc">Valideer en corrigeer itemlijsten, vul aan vanuit expediting en controleer HS-codes.</p>
