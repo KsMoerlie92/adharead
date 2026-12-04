@@ -449,9 +449,10 @@
 
       // Centrale, al-geladen bedrijfsbrede lijst? Gebruik die rechtstreeks —
       // geen uploadprompt nodig.
-      const central = (typeof window.fileData !== 'undefined' && window.fileData
-                        && window.fileData.expediting && Array.isArray(window.fileData.expediting.data))
-        ? window.fileData.expediting.data : null;
+      // NB: PO-Matcher/js/state.js declareert `let fileData` — dat is een globale
+      // binding maar GEEN window-eigenschap. Daarom eerst op naam zoeken.
+      const FD = (typeof fileData !== 'undefined') ? fileData : window.fileData;
+      const central = (FD && FD.expediting && Array.isArray(FD.expediting.data)) ? FD.expediting.data : null;
 
       if (central && central.length) {
         const lookups = buildLookupsFromRows(central);

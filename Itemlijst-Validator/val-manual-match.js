@@ -1,6 +1,6 @@
 /**
  * val-manual-match.js  –  IHC Expedite 2.0 · Itemlijst-Validator
- * Versie 1.0 – Handmatige koppeling voor rijen zonder automatische match
+ * Versie 2.0 – Handmatige koppeling / L-Part per regel (rode + in de validatietabel)
  *
  * Vult GEEN nieuwe matchlogica in naast val-crossref.js — dit script
  * vouwt zich om de bestaande, publieke `ValCrossref.runIfNeeded()` heen.
@@ -338,22 +338,110 @@
 
   const originalRunIfNeeded = XR.runIfNeeded;
 
+  // Geen automatische rij-voor-rij popup meer: regels zonder koppeling krijgen
+  // in de validatietabel een rode "+" (zie validator.js → valOpenLPart), waarmee
+  // je per regel koppelt of een L-Part aanmaakt.
   XR.runIfNeeded = function (rows, onComplete) {
     originalRunIfNeeded(rows, (rowsAfterAuto) => {
-      const unresolved = rowsAfterAuto.filter(r => trim(r[IL.C]) && !trim(r[IL.H]));
-      if (!unresolved.length) return onComplete(rowsAfterAuto);
-
-      const lookups = XR._lastLookups;
-      if (!lookups) {
-        // Geen Expediting-lijst geladen tijdens de automatische stap
-        // (gebruiker koos "Overslaan") — er is dan niets om kandidaten
-        // uit op te halen. Bied per rij alleen "Nieuw registreren" aan.
-        showManualMatchModal(rowsAfterAuto, unresolved, null, onComplete);
-        return;
-      }
-      showManualMatchModal(rowsAfterAuto, unresolved, lookups, onComplete);
+      XR._unresolvedCount = rowsAfterAuto.filter(r => trim(r[IL.C]) && !trim(r[IL.H])).length;
+      onComplete(rowsAfterAuto);
     });
   };
+
+  /* ─── Eén regel: koppelen of L-Part aanmaken (wegklikbaar) ────────────── */
+  function openRowDialog(row, lookups, onDone, rowLabel) {
+    const overlay = css(document.createElement('div'), {
+      position: 'fixed', inset: '0', background: 'rgba(10,22,40,0.82)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: '9999',
+    });
+    const card = css(document.createElement('div'), {
+      position: 'relative', background: 'var(--ihc-mid,#0F2040)', border: '1px solid var(--ihc-steel,#1e3a6e)',
+      borderTop: '4px solid var(--ihc-red,#D91F2C)', borderRadius: '10px', padding: '22px 26px',
+      maxWidth: '640px', width: '94%', maxHeight: '86vh', overflowY: 'auto',
+      color: 'var(--text,#e8edf5)', fontFamily: 'Barlow, sans-serif', boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+    });
+    overlay.appendChild(card); document.body.appendChild(overlay);
+    const close = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+    const ihcPo = trim(row[IL.C]);
+    const ranked = rankCandidates(row, lookups);
+    const curItem = trim(row[IL.D]).replace(/^'/, '');
+    const preLR = (curItem.match(/^-?(\d+)-(\d+)$/) || []).slice(1).join('-');
+
+    const listHtml = ranked.length
+      ? ranked.slice(0, 12).map(({ candidate, score }, i) => `
+          <label style="display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:6px;cursor:pointer;margin-bottom:6px;
+                 border:1px solid ${i === 0 ? 'var(--ihc-teal,#00B4D8)' : 'var(--ihc-steel,#1e3a6e)'};background:${i === 0 ? 'rgba(0,180,216,0.08)' : 'transparent'}">
+            <input type="radio" name="vmm-pick" value="${i}" ${i === 0 ? 'checked' : ''} style="margin-top:3px">
+            <span style="flex:1;font-size:0.8rem;line-height:1.45">
+              <b>${escapeHtml(candidate[EXP.DESC])}</b>
+              ${i === 0 && score > 0 ? `<span style="color:#4ade80;font-size:0.7rem;margin-left:6px">★ beste match (${Math.round(score * 100)}%)</span>` : ''}
+              <br><span style="color:var(--ihc-teal,#00B4D8)">Component: ${escapeHtml(trim(candidate[EXP.UREF]) || '—')}</span>
+              <span style="color:#6b7a99"> · Line/Release ${escapeHtml(trim(candidate[EXP.LINE]))}-${escapeHtml(trim(candidate[EXP.RELEASE]))}
+              · ${escapeHtml(trim(candidate[EXP.QTY]))} ${escapeHtml(trim(candidate[EXP.UOM]))}</span>
+            </span>
+          </label>`).join('')
+      : `<p style="color:#fbbf24;font-size:0.82rem;margin:0 0 10px">Geen open regels gevonden voor PO ${escapeHtml(ihcPo || '(onbekend)')} in de Expediting-lijst.</p>`;
+
+    card.innerHTML = `
+      <button type="button" class="vmm-x" aria-label="Sluiten" title="Sluiten (Esc)"
+        style="position:absolute;top:10px;right:12px;background:none;border:none;color:#a0b0c8;font-size:1.3rem;cursor:pointer;line-height:1">✕</button>
+      <h3 style="margin:0 0 4px;font-size:1rem;color:var(--ihc-red,#D91F2C);font-weight:700">➕ L-Part / koppeling${rowLabel ? ' — regel ' + escapeHtml(rowLabel) : ''}</h3>
+      <p style="margin:0 0 12px;font-size:0.8rem;color:#a0b0c8;line-height:1.5">
+        <b style="color:#e8edf5">${escapeHtml(row[IL.E] || '(geen omschrijving)')}</b>
+        ${ihcPo ? `<br>PO <b style="color:#e8edf5">${escapeHtml(ihcPo)}</b>` : ''}${curItem ? ` · item ${escapeHtml(curItem)}` : ''}
+      </p>
+      ${ranked.length ? '<div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Koppelen aan een bestaande regel</div>' : ''}
+      <div>${listHtml}</div>
+      <div id="vmm-btnrow" style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px"></div>
+      <div style="border-top:1px solid var(--ihc-steel,#1e3a6e);padding-top:12px">
+        <div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Of: nieuw onderdeel registreren in IFS (L-Part)</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:0.8rem;color:#a0b0c8">Valt onder Line-Release</label>
+          <input id="vmm-lr" value="${escapeHtml(preLR)}" placeholder="bv. 1-1" style="width:90px;padding:6px 8px;border-radius:5px;border:1px solid var(--ihc-steel,#1e3a6e);background:var(--ihc-navy,#0A1628);color:#e8edf5;font-family:var(--mono,monospace)">
+          <span id="vmm-lp-slot"></span>
+        </div>
+      </div>
+      <div id="vmm-status" style="margin-top:10px;font-size:0.8rem;min-height:1.2em"></div>`;
+    card.querySelector('.vmm-x').onclick = close;
+    const statusEl = card.querySelector('#vmm-status');
+
+    if (ranked.length) {
+      const linkBtn = makeBtn('✓ Koppel deze regel', 'primary');
+      linkBtn.onclick = () => {
+        const picked = card.querySelector('input[name="vmm-pick"]:checked');
+        applyMatch(row, ranked[picked ? Number(picked.value) : 0].candidate);
+        close(); onDone && onDone({ action: 'linked' });
+      };
+      card.querySelector('#vmm-btnrow').appendChild(linkBtn);
+    }
+    const lpBtn = makeBtn('➕ Zet klaar als L-Part', 'accent');
+    lpBtn.onclick = () => {
+      const m = trim(card.querySelector('#vmm-lr').value).match(/^-?(\d+)[-\/](\d+)$/);
+      if (!ihcPo) { statusEl.style.color = '#ef4444'; statusEl.textContent = 'Vul eerst het IHC PO-nummer (kolom C) in.'; return; }
+      if (!m) { statusEl.style.color = '#ef4444'; statusEl.textContent = 'Vul de Line-Release in, bv. 1-1.'; return; }
+      const [, lineNo, releaseNo] = m;
+      const itemNo = getNextLPartNumber(ihcPo, lineNo, releaseNo);
+      if (itemNo === null) return;
+      queueQuickAdd(row, itemNo, lineNo, releaseNo);
+      row[IL.D] = itemNo; row.__queuedForLParts = true;
+      close(); onDone && onDone({ action: 'queued', itemNo, lineNo, releaseNo });
+    };
+    card.querySelector('#vmm-lp-slot').appendChild(lpBtn);
+    const lr = card.querySelector('#vmm-lr'); lr.addEventListener('keydown', e => { if (e.key === 'Enter') lpBtn.click(); });
+  }
+
+  /** Lookups uit de laatste crossref-run, of opnieuw uit de centrale lijst. */
+  function getLookups() {
+    if (XR._lastLookups) return XR._lastLookups;
+    const FD = (typeof fileData !== 'undefined') ? fileData : window.fileData;   // `let fileData` (state.js) staat niet op window
+    const central = (FD && FD.expediting && Array.isArray(FD.expediting.data)) ? FD.expediting.data : null;
+    if (central && central.length && XR.buildLookupsFromRows) { XR._lastLookups = XR.buildLookupsFromRows(central); return XR._lastLookups; }
+    return null;
+  }
 
   // Publieke API — vooral handig voor testen
   window.ValManualMatch = {
@@ -362,6 +450,7 @@
     // centrale expeditinglijst die de validatorpagina al heeft geladen),
     // zonder de upload-gedreven ValCrossref.runIfNeeded-flow te doorlopen.
     showManualMatchModal,
+    openRowDialog, getLookups,
   };
 
 })();

@@ -1362,6 +1362,7 @@ async function runValidation() {
 function renderValidationTable(usdPrice, usdRate) {
   const tbEl = document.getElementById('val-tbody');
   if (!tbEl) return;
+  window._valLastRender = [usdPrice, usdRate];
 
   // IHC columns shown first so they can be filled in immediately
   // Supplier columns follow — all editable
@@ -1481,7 +1482,15 @@ function renderValidationTable(usdPrice, usdRate) {
     }).join('');
 
     const rowStatus = anyErr ? '❌' : anyWrn ? '⚠️' : '✅';
+    // L-Part-integratie: rode + bij regels zonder Component (kolom H)
+    const noComp = !String(row.cells[COL.H] ?? '').trim();
+    const lpCell = row._lpartQueued
+      ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn val-lp-done" onclick="valOpenLPart(${ri})" title="Klaargezet als L-Part ${esc(row._lpartQueued)} — klik om te wijzigen">✓</button></td>`
+      : noComp
+        ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn" onclick="valOpenLPart(${ri})" title="Niet gekoppeld — koppel aan een PO-regel of maak een L-Part aan">+</button></td>`
+        : `<td class="val-cell val-lp-cell"></td>`;
     return `<tr class="val-row ${rowCls}">
+      ${lpCell}
       <td class="val-cell val-cell-num">${ri+1}</td>
       <td class="val-cell" style="text-align:center">${rowStatus}</td>
       ${cells}
@@ -1489,6 +1498,29 @@ function renderValidationTable(usdPrice, usdRate) {
   }).join('');
 
   tbEl.innerHTML = html || '<tr><td colspan="30" style="text-align:center;color:var(--muted);padding:1.5rem">Geen data</td></tr>';
+}
+
+// ── L-Part / koppeling per regel (rode + links in de tabel) ───────────────
+function valOpenLPart(ri) {
+  const r = _valRows[ri];
+  if (!r || !window.ValManualMatch || !ValManualMatch.openRowDialog) return;
+  const c = r.cells;
+  const obj = {
+    'Delivery ref.': c[COL.A] ?? '', 'Project': c[COL.B] ?? '', 'IHC PO': c[COL.C] ?? '', 'Item': c[COL.D] ?? '',
+    'Item description': c[COL.E] ?? '', 'Quantity': c[COL.F] ?? '', 'Unit of measure': c[COL.G] ?? '',
+    'Component (Mark/Label)': c[COL.H] ?? '', 'Supplier': c[COL.K] ?? '',
+  };
+  if (window.IFS_LPARTS_readFromCells) obj.__lpartsExtra = IFS_LPARTS_readFromCells(c, COL);
+  ValManualMatch.openRowDialog(obj, ValManualMatch.getLookups(), res => {
+    const empty = v => !String(v ?? '').trim();
+    [['IHC PO','C'],['Item description','E'],['Quantity','F'],['Unit of measure','G'],['Component (Mark/Label)','H'],['Supplier','K']]
+      .forEach(([k, col]) => { if (empty(c[COL[col]]) && !empty(obj[k])) c[COL[col]] = obj[k]; });
+    if (res.action === 'queued') { c[COL.D] = obj['Item']; r._lpartQueued = obj['Item']; }
+    else if (empty(c[COL.D]) && !empty(obj['Item'])) c[COL.D] = obj['Item'];
+    r._edited = true;
+    const lr = window._valLastRender || [];
+    renderValidationTable(lr[0], lr[1]);
+  }, String(ri + 1));
 }
 
 // ── Cell edit (IHC write-back) ─────────────────────────────────────────────
@@ -1616,6 +1648,7 @@ function buildValHeader() {
   });
 
   const th1 = `<tr>
+    <th rowspan="2" class="val-lp-th" title="L-Part: rode + = regel zonder koppeling, klik om te koppelen of een L-Part aan te maken">L-P</th>
     <th rowspan="2" style="width:30px">#</th>
     <th rowspan="2">Status</th>
     ${COLS_SHOW.map(col => {

@@ -133,8 +133,8 @@
         card.innerHTML = `
           <h3 style="margin:0 0 10px;font-size:1.02rem;color:var(--ihc-teal,#00B4D8);font-weight:700;">➕ Maak L-Parts aan</h3>
           <p style="font-size:0.85rem;color:#a0b0c8;line-height:1.6">
-            Er staan nog geen regels klaar. Markeer eerst regels als "Nieuw registreren"
-            via de 🔗-knop bij een itemlijst-regel, of tijdens de handmatige-koppeling-popup.
+            Er staan nog geen regels klaar. Klik in de validatietabel op de rode
+            <b style="color:var(--ihc-red,#D91F2C)">+</b> links naast een niet-gekoppelde regel en kies "Zet klaar als L-Part".
           </p>
           <div style="margin-top:16px"><button id="lp-close" type="button"></button></div>
         `;
