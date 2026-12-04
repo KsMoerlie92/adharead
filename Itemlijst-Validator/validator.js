@@ -791,7 +791,7 @@ function _validateColloConsistency(rows) {
 // Blauwe Boekje nummer = Unified Reference Code. Match: itemlijst-kolom H
 // (Mark/Label, kan meerdere codes bevatten) ↔ Expediting "Unified Reference Code".
 // Bij een match worden LEGE itemcellen aangevuld vanuit de Expediting-rij.
-let _expIndex = null;       // Map: urefCode(lowercase) → eerste Expediting-rij
+let _expIndex = null;       // Map: urefCode(lowercase) → alle Expediting-rijen met die code
 let _expIndexFor = null;    // databron waarvoor de index is opgebouwd
 
 function _buildExpIndex(expeditingData) {
@@ -800,7 +800,10 @@ function _buildExpIndex(expeditingData) {
   if (Array.isArray(expeditingData)) {
     for (const row of expeditingData) {
       const uref = String(row['Unified Reference Code'] ?? '').trim();
-      if (uref && !m.has(uref.toLowerCase())) m.set(uref.toLowerCase(), row);
+      if (!uref) continue;
+      const k = uref.toLowerCase();
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(row);   // alle rijen: dezelfde code kan op meerdere schepen/PO's staan
     }
   }
   _expIndex = m; _expIndexFor = expeditingData;
@@ -838,10 +841,19 @@ function _fillRowFromExpediting(cells, expeditingData) {
   const hCodes = parseHColumn(String(cells[COL.H] ?? '').trim());
   if (!hCodes.length) return 0;
 
+  // Dezelfde Unified ref. kan op meerdere schepen voorkomen: kies bij voorkeur
+  // de rij met hetzelfde IHC PO (kolom C), dan hetzelfde project (kolom B).
+  const po  = String(cells[COL.C] ?? '').replace(/^'/, '').trim();
+  const prj = String(cells[COL.B] ?? '').trim().toUpperCase();
   let match = null;
   for (const code of hCodes) {
-    const hit = idx.get(String(code).trim().toLowerCase());
-    if (hit) { match = hit; break; }
+    const hits = idx.get(String(code).trim().toLowerCase());
+    if (!hits || !hits.length) continue;
+    if (po) { const h = hits.find(r => String(r['Order No'] ?? '').trim() === po); if (h) { match = h; break; } }
+    if (prj) { const h = hits.find(r => String(r[_valSubKey] ?? r['Sub Project ID'] ?? '').trim().toUpperCase() === prj); if (h) { match = h; break; } }
+    // Alleen terugvallen op een willekeurige rij als PO én project leeg zijn; staat de
+    // code alleen op een ander schip/PO, dan is dat een fout van de leverancier → niets overnemen.
+    if (!po && !prj) { match = hits[0]; break; }
   }
   if (!match) return 0;
 
@@ -1482,13 +1494,12 @@ function renderValidationTable(usdPrice, usdRate) {
     }).join('');
 
     const rowStatus = anyErr ? '❌' : anyWrn ? '⚠️' : '✅';
-    // L-Part-integratie: rode + bij regels zonder Component (kolom H)
+    // L-Part-integratie: rode + op ELKE regel (ook al toegewezen regels: Unified ref. eerst
+    // zelf corrigeren, dan + → L-Part onder die code). ✓ = al klaargezet als L-Part.
     const noComp = !String(row.cells[COL.H] ?? '').trim();
     const lpCell = row._lpartQueued
-      ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn val-lp-done" onclick="valOpenLPart(${ri})" title="Klaargezet als L-Part ${esc(row._lpartQueued)} — klik om te wijzigen">✓</button></td>`
-      : noComp
-        ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn" onclick="valOpenLPart(${ri})" title="Niet gekoppeld — koppel aan een PO-regel of maak een L-Part aan">+</button></td>`
-        : `<td class="val-cell val-lp-cell"></td>`;
+      ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn val-lp-done" onclick="valOpenLPart(${ri})" title="Klaargezet als L-Part ${esc(row._lpartQueued)} — klik om nog een L-Part te maken of te koppelen">✓</button></td>`
+      : `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn" onclick="valOpenLPart(${ri})" title="${noComp ? 'Niet gekoppeld — koppel aan een PO-regel of maak een L-Part aan' : 'L-Part aanmaken onder de ingevulde Unified ref. (of anders koppelen)'}">+</button></td>`;
     return `<tr class="val-row ${rowCls}">
       ${lpCell}
       <td class="val-cell val-cell-num">${ri+1}</td>
@@ -1511,16 +1522,20 @@ function valOpenLPart(ri) {
     'Component (Mark/Label)': c[COL.H] ?? '', 'Supplier': c[COL.K] ?? '',
   };
   if (window.IFS_LPARTS_readFromCells) obj.__lpartsExtra = IFS_LPARTS_readFromCells(c, COL);
+  const hadComp = !!String(c[COL.H] ?? '').trim();
+  const existing = [];
+  _valRows.forEach(x => { existing.push(String(x.cells[COL.D] ?? ''), String(x.cells[COL.H] ?? '')); });
   ValManualMatch.openRowDialog(obj, ValManualMatch.getLookups(), res => {
     const empty = v => !String(v ?? '').trim();
     [['IHC PO','C'],['Item description','E'],['Quantity','F'],['Unit of measure','G'],['Component (Mark/Label)','H'],['Supplier','K']]
       .forEach(([k, col]) => { if (empty(c[COL[col]]) && !empty(obj[k])) c[COL[col]] = obj[k]; });
-    if (res.action === 'queued') { c[COL.D] = obj['Item']; r._lpartQueued = obj['Item']; }
+    if (res.action === 'queued') { c[COL.D] = obj['Item']; c[COL.H] = obj['Component (Mark/Label)']; r._lpartQueued = obj['Item']; }
+    else if (res.action === 'linked' && hadComp) { c[COL.D] = obj['Item']; c[COL.H] = obj['Component (Mark/Label)']; }
     else if (empty(c[COL.D]) && !empty(obj['Item'])) c[COL.D] = obj['Item'];
     r._edited = true;
     const lr = window._valLastRender || [];
     renderValidationTable(lr[0], lr[1]);
-  }, String(ri + 1));
+  }, String(ri + 1), { existing });
 }
 
 // ── Cell edit (IHC write-back) ─────────────────────────────────────────────
@@ -1648,7 +1663,7 @@ function buildValHeader() {
   });
 
   const th1 = `<tr>
-    <th rowspan="2" class="val-lp-th" title="L-Part: rode + = regel zonder koppeling, klik om te koppelen of een L-Part aan te maken">L-P</th>
+    <th rowspan="2" class="val-lp-th" title="L-Part: rode + = L-Part aanmaken onder de ingevulde Unified ref. of koppelen aan een PO-regel">L-P</th>
     <th rowspan="2" style="width:30px">#</th>
     <th rowspan="2">Status</th>
     ${COLS_SHOW.map(col => {

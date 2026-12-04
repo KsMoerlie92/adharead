@@ -63,5 +63,29 @@
     return reg[key] || null;
   }
 
-  window.LPartsNumbering = { getNext, peek, loadRegistry, saveRegistry, KEY };
+  /**
+   * Volgend L-Part-nummer ONDER een opgegeven Unified reference code
+   * (bv. "2530-010" → 2530-010.01, .02 …). Telt door vanaf het hoogste
+   * nummer dat al bekend is: in dit register én in `existing` (nummers
+   * die al in de itemlijst of de Expediting-lijst staan), zodat er nooit
+   * een bestaand nummer opnieuw wordt uitgegeven.
+   * @param {string}   base      Unified reference code
+   * @param {string[]} existing  reeds gebruikte codes/nummers
+   */
+  function nextForBase(base, existing) {
+    base = trim(base);
+    if (!base) return null;
+    const esc = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('^' + esc + '\\.(\\d{2})$');   // alleen IHC-formaat .NN (niet leveranciers-.001)
+    let max = 0;
+    (existing || []).forEach(v => { const m = trim(v).replace(/^'/, '').match(re); if (m) max = Math.max(max, Number(m[1])); });
+    const reg = loadRegistry();
+    const key = 'base|' + base;
+    max = Math.max(max, (reg[key] && reg[key].count) || 0) + 1;
+    reg[key] = { base, count: max };
+    saveRegistry(reg);
+    return `${base}.${String(max).padStart(2, '0')}`;
+  }
+
+  window.LPartsNumbering = { getNext, peek, nextForBase, loadRegistry, saveRegistry, KEY };
 })();

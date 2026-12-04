@@ -349,7 +349,8 @@
   };
 
   /* ─── Eén regel: koppelen of L-Part aanmaken (wegklikbaar) ────────────── */
-  function openRowDialog(row, lookups, onDone, rowLabel) {
+  function openRowDialog(row, lookups, onDone, rowLabel, opts) {
+    opts = opts || {};
     const overlay = css(document.createElement('div'), {
       position: 'fixed', inset: '0', background: 'rgba(10,22,40,0.82)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: '9999',
@@ -369,7 +370,16 @@
     const ihcPo = trim(row[IL.C]);
     const ranked = rankCandidates(row, lookups);
     const curItem = trim(row[IL.D]).replace(/^'/, '');
-    const preLR = (curItem.match(/^-?(\d+)-(\d+)$/) || []).slice(1).join('-');
+    const curUref = trim(row[IL.H]).replace(/^'/, '');
+    // Line-Release voorinvullen: uit het Item (-3-1), anders de PO-regel in de
+    // Expediting-lijst met dezelfde Unified ref. (of de code waar die onder valt).
+    let preLR = (curItem.match(/^-?(\d+)-(\d+)$/) || []).slice(1).join('-');
+    if (!preLR && curUref && lookups && lookups.mapByOrder && lookups.mapByOrder[ihcPo]) {
+      const poRows = lookups.mapByOrder[ihcPo];
+      const hit = poRows.find(r => trim(r[EXP.UREF]) === curUref)
+               || poRows.find(r => trim(r[EXP.UREF]) && curUref.startsWith(trim(r[EXP.UREF]) + '.'));
+      if (hit) preLR = `${trim(hit[EXP.LINE])}-${trim(hit[EXP.RELEASE])}`;
+    }
 
     const listHtml = ranked.length
       ? ranked.slice(0, 12).map(({ candidate, score }, i) => `
@@ -394,16 +404,25 @@
         <b style="color:#e8edf5">${escapeHtml(row[IL.E] || '(geen omschrijving)')}</b>
         ${ihcPo ? `<br>PO <b style="color:#e8edf5">${escapeHtml(ihcPo)}</b>` : ''}${curItem ? ` · item ${escapeHtml(curItem)}` : ''}
       </p>
-      ${ranked.length ? '<div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Koppelen aan een bestaande regel</div>' : ''}
+      <div style="display:flex;flex-direction:column">
+      <div style="order:${curUref ? 2 : 1}">
+      ${ranked.length ? `<div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">${curUref ? 'Of: koppelen aan een andere bestaande regel (overschrijft Item en Component)' : 'Koppelen aan een bestaande regel'}</div>` : ''}
       <div>${listHtml}</div>
       <div id="vmm-btnrow" style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px"></div>
-      <div style="border-top:1px solid var(--ihc-steel,#1e3a6e);padding-top:12px">
-        <div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Of: nieuw onderdeel registreren in IFS (L-Part)</div>
+      </div>
+      <div style="order:${curUref ? 1 : 2};${curUref ? 'border-bottom' : 'border-top'}:1px solid var(--ihc-steel,#1e3a6e);padding:${curUref ? '0 0 14px' : '12px 0 0'};margin-bottom:${curUref ? '14px' : '0'}">
+        <div style="font-size:0.72rem;color:#6b7a99;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">${curUref ? '' : 'Of: '}nieuw onderdeel registreren in IFS (L-Part)</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <label style="font-size:0.8rem;color:#a0b0c8;min-width:150px">Onder Unified ref.</label>
+          <input id="vmm-base" value="${escapeHtml(curUref)}" placeholder="bv. 2530-010" style="width:130px;padding:6px 8px;border-radius:5px;border:1px solid var(--ihc-steel,#1e3a6e);background:var(--ihc-navy,#0A1628);color:#e8edf5;font-family:var(--mono,monospace)">
+          <span id="vmm-next" style="font-size:0.78rem;color:#6b7a99"></span>
+        </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <label style="font-size:0.8rem;color:#a0b0c8">Valt onder Line-Release</label>
+          <label style="font-size:0.8rem;color:#a0b0c8;min-width:150px">Valt onder Line-Release</label>
           <input id="vmm-lr" value="${escapeHtml(preLR)}" placeholder="bv. 1-1" style="width:90px;padding:6px 8px;border-radius:5px;border:1px solid var(--ihc-steel,#1e3a6e);background:var(--ihc-navy,#0A1628);color:#e8edf5;font-family:var(--mono,monospace)">
           <span id="vmm-lp-slot"></span>
         </div>
+      </div>
       </div>
       <div id="vmm-status" style="margin-top:10px;font-size:0.8rem;min-height:1.2em"></div>`;
     card.querySelector('.vmm-x').onclick = close;
@@ -413,7 +432,13 @@
       const linkBtn = makeBtn('✓ Koppel deze regel', 'primary');
       linkBtn.onclick = () => {
         const picked = card.querySelector('input[name="vmm-pick"]:checked');
-        applyMatch(row, ranked[picked ? Number(picked.value) : 0].candidate);
+        const cand = ranked[picked ? Number(picked.value) : 0].candidate;
+        applyMatch(row, cand);
+        if (curUref) {   // regel was al (verkeerd) toegewezen → Item en Component overschrijven
+          const l = trim(cand[EXP.LINE]), r = trim(cand[EXP.RELEASE]);
+          if (l) row[IL.D] = r ? `'-${l}-${r}` : l;
+          if (trim(cand[EXP.UREF])) row[IL.H] = trim(cand[EXP.UREF]);
+        }
         close(); onDone && onDone({ action: 'linked' });
       };
       card.querySelector('#vmm-btnrow').appendChild(linkBtn);
@@ -424,13 +449,31 @@
       if (!ihcPo) { statusEl.style.color = '#ef4444'; statusEl.textContent = 'Vul eerst het IHC PO-nummer (kolom C) in.'; return; }
       if (!m) { statusEl.style.color = '#ef4444'; statusEl.textContent = 'Vul de Line-Release in, bv. 1-1.'; return; }
       const [, lineNo, releaseNo] = m;
-      const itemNo = getNextLPartNumber(ihcPo, lineNo, releaseNo);
+      const base = trim(card.querySelector('#vmm-base').value).replace(/^'/, '');
+      const itemNo = base ? nextUnderBase(base) : getNextLPartNumber(ihcPo, lineNo, releaseNo);
       if (itemNo === null) return;
+      if (base) row[IL.H] = base;
       queueQuickAdd(row, itemNo, lineNo, releaseNo);
       row[IL.D] = itemNo; row.__queuedForLParts = true;
       close(); onDone && onDone({ action: 'queued', itemNo, lineNo, releaseNo });
     };
     card.querySelector('#vmm-lp-slot').appendChild(lpBtn);
+    // Bestaande nummers (itemlijst + Expediting-lijst) zodat er nooit een dubbel L-Part-nummer ontstaat
+    const usedCodes = () => (opts.existing || []).concat(lookups && lookups.mapByMark ? Object.keys(lookups.mapByMark) : []);
+    const nextUnderBase = base => window.LPartsNumbering && window.LPartsNumbering.nextForBase
+      ? window.LPartsNumbering.nextForBase(base, usedCodes()) : null;
+    const baseEl = card.querySelector('#vmm-base'), nextEl = card.querySelector('#vmm-next');
+    const showNext = () => {
+      const b = trim(baseEl.value).replace(/^'/, '');
+      if (!b || !window.LPartsNumbering || !window.LPartsNumbering.nextForBase) { nextEl.textContent = b ? '' : 'leeg = basisnummer per Line-Release vragen'; return; }
+      // voorbeeldnummer zonder het register op te hogen
+      const reg = window.LPartsNumbering.loadRegistry(); const prev = JSON.stringify(reg);
+      const n = window.LPartsNumbering.nextForBase(b, usedCodes());
+      localStorage.setItem(window.LPartsNumbering.KEY, prev);
+      nextEl.innerHTML = `wordt <b style="color:#e8edf5;font-family:var(--mono,monospace)">${escapeHtml(n)}</b>`;
+    };
+    baseEl.addEventListener('input', showNext); showNext();
+    baseEl.addEventListener('keydown', e => { if (e.key === 'Enter') lpBtn.click(); });
     const lr = card.querySelector('#vmm-lr'); lr.addEventListener('keydown', e => { if (e.key === 'Enter') lpBtn.click(); });
   }
 
