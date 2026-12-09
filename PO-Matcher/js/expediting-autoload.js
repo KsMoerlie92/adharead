@@ -130,7 +130,8 @@ function _projMatches(val, sub) {
   const b = String(sub ?? '').toUpperCase().replace(/\s+/g, '');
   if (!a || !b) return false;
   if (a === b) return true;
-  const split = x => { const m = x.match(/^([A-Z]*)0*(\d+)$/); return m ? { l: m[1], n: m[2] } : null; };
+  // E10000 in de moederlijst = EN10000 in de expeditinglijst
+  const split = x => { const m = x.match(/^([A-Z]*)0*(\d+)$/); return m ? { l: m[1] === 'E' ? 'EN' : m[1], n: m[2] } : null; };
   const pa = split(a), pb = split(b);
   return !!(pa && pb && pa.n === pb.n && (!pa.l || !pb.l || pa.l === pb.l));
 }
@@ -168,7 +169,8 @@ function _applyMoederFilter() {
                            : `Geen selectie: alle <b>${all.length}</b> regels`);
   }
   const fn = document.getElementById('fn-moeder');
-  if (fn && m.name) fn.textContent = `${m.name} — blad: "${m.sheet}" · ${m.data.length} van ${all.length} regels`;
+  if (fn && m.name) fn.textContent = (m.central ? 'Centrale moederlijst: ' : '') +
+    `${m.name}${m.sheet ? ` — blad: "${m.sheet}"` : ''} · ${m.data.length} van ${all.length} regels`;
 }
 
 function _applyPOSubProject() {
@@ -273,6 +275,26 @@ function _setupExpeditingAutoConnect() {
   const spToggle = document.getElementById('sp-toggle-expediting');
   if (spToggle && spToggle.closest('label')) spToggle.closest('label').style.display = 'none';
   autoloadExpediting();
+  _autoloadCentralMoeder();
+}
+
+// Centrale gecombineerde moederlijst (Admin → shared/moederlijst-data.json).
+// Alleen als er nog geen eigen moederlijst is geüpload; een eigen upload vervangt hem.
+async function _autoloadCentralMoeder() {
+  if (!window.MoederData) return;
+  const c = await window.MoederData.fetchCentral();
+  if (!c || !c.data.length || fileData.moeder) return;
+  const m = c.meta || {};
+  fileData.moeder = { data: c.data, name: m.filename || 'Centrale moederlijst', sheet: m.sheet || '', central: true };
+  _lastMoederName = fileData.moeder.name;
+  const dz = document.getElementById('dz-moeder');
+  if (dz) dz.classList.add('loaded');
+  _onMoederLoaded();
+  const fn = document.getElementById('fn-moeder');
+  if (fn) fn.textContent = `Centrale moederlijst: ${fileData.moeder.name}` +
+    (m.uploaded ? ` (geüpload ${new Date(m.uploaded).toLocaleDateString('nl-NL')})` : '') +
+    ` · ${fileData.moeder.data.length} van ${c.data.length} regels — upload een eigen bestand om te vervangen`;
+  if (typeof checkReady === 'function') checkReady();
 }
 
 if (document.readyState === 'loading')

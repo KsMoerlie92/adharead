@@ -111,6 +111,26 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
     <p class="muted" id="relmsg" style="margin-top:.4rem">Andere projecten: nog niet ingelezen in deze sessie</p>
   </div>
 
+  <div class="panel" id="ml-panel">
+    <h1 style="font-size:1.1rem;margin-bottom:.3rem">Gecombineerde moederlijst <span class="muted" style="font-size:.8rem;font-weight:400">— totaaloverzicht AFS</span></h1>
+    <p class="lead" style="margin-bottom:.9rem">
+      Upload wekelijks het bestand met alle moederlijsten onder elkaar (één werkblad, één kopregel, kolom B = <code>Project #</code>).
+      De Expediting Tool laadt deze lijst daarna automatisch; met de Sub Project-selectie filter je per project.
+    </p>
+    <div class="dz" id="ml-dz" onclick="document.getElementById('ml-file').click()">
+      <p><b>Sleep de gecombineerde moederlijst hierheen</b> of klik om te kiezen</p>
+      <input type="file" id="ml-file" accept=".xlsx,.xlsm,.xls" hidden>
+      <p class="muted" style="margin-top:.6rem">Werkblad met kolom <code>IHC PO</code> wordt automatisch gevonden · bestand zonder versleutelend gevoeligheidslabel</p>
+      <p class="muted" id="ml-msg" style="margin-top:.4rem">—</p>
+    </div>
+    <p class="muted" style="margin-top:.9rem;line-height:1.55">
+      Na het inlezen wordt <code>moederlijst-data.json</code> gedownload. Commit dat bestand naar <code>shared/</code> en deploy —
+      de vorige week wordt dan vervangen.
+      <button class="btn" id="ml-redownload" style="margin-left:.4rem" disabled>↻ moederlijst-data.json opnieuw downloaden</button>
+    </p>
+    <div id="ml-status" style="margin-top:.8rem"></div>
+  </div>
+
   <div class="panel">
     <h1 style="font-size:1.1rem;margin-bottom:.6rem">Huidige status</h1>
     <div id="statusBox"></div>
@@ -176,6 +196,7 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
 <script src="../shared/expediting-data.js?v=20261123c"></script>
 <script src="../shared/inspection-rules.js"></script>
 <script src="../shared/fat-data.js"></script>
+<script src="../shared/moederlijst-data.js?v=20261209"></script>
 <script>
 const dz=document.getElementById('dz'),fi=document.getElementById('file');
 let _lastCommitJSON=null, _lastFatJSON=null;
@@ -252,6 +273,54 @@ document.getElementById('redownload').onclick=async()=>{
   _offerDownload(ExpeditingData.buildCommitJSON(raw, m||{}), 'expediting-data.json');
 };
 showStatus();
+
+// ── Gecombineerde moederlijst ──────────────────────────────────────────────
+(function(){
+  const dz=document.getElementById('ml-dz'), fi=document.getElementById('ml-file'), msg=document.getElementById('ml-msg');
+  const rb=document.getElementById('ml-redownload'), st=document.getElementById('ml-status');
+  let last=null;
+  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function projTable(per){
+    const e=Object.entries(per||{}).sort((a,b)=>a[0].localeCompare(b[0],'nl',{numeric:true}));
+    if(!e.length) return '<span class="muted">Geen kolom "Project #" gevonden — de Sub Project-selectie kan deze lijst dan niet filteren.</span>';
+    return '<div class="kpis" style="display:flex">'+e.map(([p,n])=>'<div class="kpi"><b>'+n.toLocaleString('nl-NL')+'</b><small>'+esc(p)+'</small></div>').join('')+'</div>';
+  }
+  async function showCentral(){
+    const c=await MoederData.fetchCentral();
+    if(!c){ st.innerHTML='<div class="status none">Nog geen centrale moederlijst in <code>shared/</code>.</div>'; return; }
+    const m=c.meta||{};
+    st.innerHTML='<div class="status ok">Actief op de site: <b>'+esc(m.filename||'moederlijst')+'</b> · geüpload '+
+      (m.uploaded?new Date(m.uploaded).toLocaleString('nl-NL'):'?')+' · <b>'+(c.data.length).toLocaleString('nl-NL')+'</b> regels</div>'+projTable(m.perProject);
+  }
+  function read(file){
+    msg.textContent='Inlezen…';
+    const r=new FileReader();
+    r.onload=ev=>{ try{
+      const u8=new Uint8Array(ev.target.result);
+      let wb;
+      try{ wb=XLSX.read(u8,{type:'array',cellDates:true}); }
+      catch(err){
+        if(MoederData.isEncrypted(u8)) throw new Error('Het bestand is versleuteld (gevoeligheidslabel of wachtwoord). Kies in Excel via Start → Gevoeligheid een label zonder versleuteling (bijv. Intern) en upload opnieuw.');
+        throw err;
+      }
+      const t=MoederData.fromWorkbook(wb);
+      last=MoederData.buildCommitJSON(t,{filename:file.name});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([last],{type:'application/json'})); a.download='moederlijst-data.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      rb.disabled=false;
+      const mb=(last.length/1048576).toFixed(1);
+      msg.innerHTML='Blad "'+esc(t.sheet)+'": <b>'+t.rows.length.toLocaleString('nl-NL')+'</b> regels in <b>'+Object.keys(t.perProject).length+'</b> project(en) · '+mb+' MB ✓ — commit het gedownloade moederlijst-data.json naar shared/';
+      st.innerHTML='<div class="status ok">Nieuw ingelezen (nog niet op de site tot je commit): <b>'+esc(file.name)+'</b></div>'+projTable(t.perProject);
+    }catch(err){ msg.textContent='Fout: '+err.message; } };
+    r.readAsArrayBuffer(file);
+  }
+  fi.onchange=e=>{ if(e.target.files[0]) read(e.target.files[0]); };
+  ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag');}));
+  dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)read(f);});
+  rb.onclick=()=>{ if(!last) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([last],{type:'application/json'})); a.download='moederlijst-data.json'; document.body.appendChild(a); a.click(); a.remove(); };
+  showCentral();
+})();
 
 // ── Inspection Level — projectregels ────────────────────────────────────────
 function _irEsc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
