@@ -83,7 +83,7 @@ function handleFile(evt, role) {
       }
       dz.classList.add('loaded');
       fn.textContent = `${file.name} — blad: "${sheetName}"`;
-      if (role === 'moeder') { _lastMoederName = file.name; autoPickSubFromFilename(file.name); }
+      if (role === 'moeder') { _lastMoederName = file.name; autoPickSubFromFilename(file.name); if (typeof _onMoederLoaded === 'function') _onMoederLoaded(); }
       checkReady();
     } catch(err) {
       setStatus('Fout bij lezen: ' + err.message, true);
@@ -176,7 +176,7 @@ async function loadFromSP(role) {
     dz.classList.add('loaded');
     fn.textContent = `${name} — blad: "${sheetName}"`;
     setStatus(`${name} geladen via SharePoint (${data.length} rijen)`);
-    if (role === 'moeder') { _lastMoederName = name; autoPickSubFromFilename(name); }
+    if (role === 'moeder') { _lastMoederName = name; autoPickSubFromFilename(name); if (typeof _onMoederLoaded === 'function') _onMoederLoaded(); }
     checkReady();
   } catch(err) {
     setStatus('SharePoint fout: ' + err.message, true);

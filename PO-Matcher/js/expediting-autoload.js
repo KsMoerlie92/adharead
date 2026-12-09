@@ -109,8 +109,71 @@ function _poExpRows() {
   return _poExpAll.filter(r => _poSubProjects.has(String(r[_poSubKey] ?? '').trim()));
 }
 
+// ── Moederlijst: zelfde Sub Project-filter ───────────────────────────────────
+// Een moederlijst kan meerdere projecten bevatten (bijv. alle moederlijsten in één
+// Excel geplakt voor een totaaloverzicht van AFS). De projectselectie hierboven
+// filtert dan óók de moederlijst op kolom "Project #" (kolom B). Geen selectie =
+// alle projecten. Regels zonder projectnummer blijven altijd staan.
+let _moederProjKey = null;
+
+function _detectMoederProjKey(rows) {
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hs = rows[0] ? Object.keys(rows[0]) : [];
+  return hs.find(h => ['project', 'projectnr', 'projectno', 'projectnumber', 'subprojectid'].includes(norm(h)))
+      || hs.find(h => norm(h).startsWith('project'))
+      || (hs[1] && /project/i.test(hs[1]) ? hs[1] : null);
+}
+
+// "YN1320" ↔ "YN1320" / "yn 1320"; ook "1320" of "01320" zonder letters telt als dezelfde
+function _projMatches(val, sub) {
+  const a = String(val ?? '').toUpperCase().replace(/\s+/g, '');
+  const b = String(sub ?? '').toUpperCase().replace(/\s+/g, '');
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const split = x => { const m = x.match(/^([A-Z]*)0*(\d+)$/); return m ? { l: m[1], n: m[2] } : null; };
+  const pa = split(a), pb = split(b);
+  return !!(pa && pb && pa.n === pb.n && (!pa.l || !pb.l || pa.l === pb.l));
+}
+
+function _onMoederLoaded() {
+  const m = fileData.moeder;
+  if (!m || !Array.isArray(m.data)) return;
+  m.allData = m.data;                                   // volledige lijst bewaren
+  _moederProjKey = _detectMoederProjKey(m.allData);
+  _applyMoederFilter();
+}
+
+function _applyMoederFilter() {
+  const m = fileData.moeder;
+  const note = document.getElementById('po-ml-note');
+  if (!m || !m.allData) { if (note) note.textContent = ''; return; }
+  const all = m.allData;
+  if (!_moederProjKey) {                                // geen projectkolom: niet filteren
+    m.data = all;
+    if (note) note.textContent = '';
+    return;
+  }
+  const counts = new Map();
+  all.forEach(r => { const p = String(r[_moederProjKey] ?? '').trim().toUpperCase(); if (p) counts.set(p, (counts.get(p) || 0) + 1); });
+  m.data = _poSubProjects.size === 0 ? all : all.filter(r => {
+    const p = String(r[_moederProjKey] ?? '').trim();
+    if (!p) return true;
+    for (const s of _poSubProjects) if (_projMatches(p, s)) return true;
+    return false;
+  });
+  if (note) {
+    const list = [...counts.entries()].sort((x, y) => y[1] - x[1]).map(([p, n]) => `${p} (${n})`).join(', ');
+    note.innerHTML = `📒 Moederlijst: <b>${counts.size}</b> project(en) — ${list || 'geen projectnummer'}<br>` +
+      (_poSubProjects.size ? `Gefilterd op selectie: <b>${m.data.length}</b> van ${all.length} regels`
+                           : `Geen selectie: alle <b>${all.length}</b> regels`);
+  }
+  const fn = document.getElementById('fn-moeder');
+  if (fn && m.name) fn.textContent = `${m.name} — blad: "${m.sheet}" · ${m.data.length} van ${all.length} regels`;
+}
+
 function _applyPOSubProject() {
   if (fileData.expediting) fileData.expediting.data = _poExpRows();
+  _applyMoederFilter();
   const cnt = document.getElementById('po-sp-count');
   if (cnt) cnt.textContent = _poSubProjects.size + ' geselecteerd';
   // Al gematcht? Opnieuw uitvoeren met de nieuwe selectie.
@@ -142,7 +205,8 @@ function _injectPOSubStyle() {
     `.po-sp-item:hover{background:rgba(0,180,216,.07)}` +
     `.po-sp-item input{accent-color:var(--teal,#00B4D8);width:14px;height:14px;cursor:pointer}` +
     `.po-sp-item .po-sp-n{margin-left:auto;color:var(--grey,#8FA3BF);font-size:.72rem}` +
-    `.po-sp-item.hidden{display:none}`;
+    `.po-sp-item.hidden{display:none}` +
+    `.po-sp-ml{font-size:.72rem;color:var(--grey,#8FA3BF);margin:0 0 .5rem;line-height:1.45}.po-sp-ml:empty{display:none}.po-sp-ml b{color:var(--teal,#00B4D8)}`;
   document.head.appendChild(s);
 }
 
@@ -164,17 +228,19 @@ function _buildPOSubProjectSelector(rows) {
   panel.className = 'po-sp-panel';
   panel.id = 'po-sp-panel';
   panel.innerHTML =
-    `<div class="po-sp-head">📋 Bedrijfsbreed Expediten — selecteer Sub Project ID</div>` +
+    `<div class="po-sp-head">📋 Selecteer Sub Project ID — filtert expeditinglijst én moederlijst</div>` +
     `<input class="po-sp-search" id="po-sp-search" placeholder="🔍 Zoek Sub Project ID…" autocomplete="off">` +
     `<div class="po-sp-actions">` +
     `<button class="po-sp-btn" id="po-sp-all" type="button">Alles</button>` +
     `<button class="po-sp-btn" id="po-sp-none" type="button">Wis</button>` +
     `<span class="po-sp-count" id="po-sp-count">0 geselecteerd</span>` +
     `</div>` +
+    `<div class="po-sp-ml" id="po-ml-note"></div>` +
     `<div class="po-sp-list" id="po-sp-list">` +
     ids.map(id => `<label class="po-sp-item" data-id="${id}"><input type="checkbox" value="${id}"><span class="po-sp-id">${id}</span><span class="po-sp-n">${counts.get(id)}</span></label>`).join('') +
     `</div>`;
   dz.parentNode.insertBefore(panel, dz.nextSibling);
+  _applyMoederFilter();
 
   panel.querySelector('#po-sp-list').addEventListener('change', e => {
     if (e.target.type !== 'checkbox') return;
