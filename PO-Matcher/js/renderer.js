@@ -27,7 +27,14 @@ function toggleBooked(ev, cb) {
   ev.stopPropagation();                        // niet de detailregel openklappen
   const id = cb.dataset.bid, m = _bookLoad();
   if (cb.checked) { m[id] = new Date().toISOString(); try { localStorage.setItem(BOOK_LAST, id); } catch (e) {} }
-  else delete m[id];
+  else {
+    delete m[id];
+    // uitgevinkt: gele markering verplaatsen naar het vorige (meest recente) vinkje, of weghalen
+    if (_bookLast() === id) {
+      const prev = Object.entries(m).sort((x, y) => String(y[1]).localeCompare(String(x[1])))[0];
+      try { prev ? localStorage.setItem(BOOK_LAST, prev[0]) : localStorage.removeItem(BOOK_LAST); } catch (e) {}
+    }
+  }
   _bookSave(m);
   const tr = cb.closest('tr');
   tr.classList.toggle('booked', cb.checked);
