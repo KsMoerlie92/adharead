@@ -2,6 +2,21 @@
 // ── Render ────────────────────────────────────────────────────────────────
 let visibleRows = [];
 
+// ── Link naar IFS: Register Arrivals (tbwRegisterArrivals_Cust) ─────────────
+// Opent het ontvangstvenster gefilterd op deze PO-regel, zodat je direct kunt
+// opboeken. Zelfde opbouw als de link in de Large Item Overview.
+const IFS_BASE    = 'https://ihc.ifs.cloud:48080/client/runtime/Ifs.Fnd.Explorer.application';
+const IFS_COMPANY = '233';
+const IFS_ARR_WIN = 'tbwRegisterArrivals_Cust';
+function ifsArrivalUrl(r) {
+  const po = String(r.po || '').replace(/^'/, '').trim();
+  const m  = String(r.item || '').replace(/^'/, '').trim().match(/^-?(\d+)-(\d+)/);
+  if (!po) return '';
+  const q = ['SOURCE_REF1=' + encodeURIComponent(po)];            // Order No
+  if (m) q.push('SOURCE_REF2=' + m[1], 'SOURCE_REF3=' + m[2]);    // Line No, Release No
+  return IFS_BASE + '?url=' + encodeURIComponent('ifsapf:' + IFS_ARR_WIN + '?action=get&' + q.join('&') + '&COMPANY=' + IFS_COMPANY);
+}
+
 // ── Opboeken: vinkje per regel + "waar was ik" ─────────────────────────────
 // Bewaard in deze browser (localStorage), dus ook na verversen of opnieuw
 // verwerken. Sleutel = IHC PO + Item (zelfde als de eerste kolom).
@@ -116,7 +131,7 @@ function renderTable(rows) {
       <td class="${r.xlookup ? 'match' : 'no-match'}" style="font-weight:700">
         <span class="expand-arrow">▶</span><span class="col-indicator" style="background:${r.xlookup ? '#70AD47' : '#C0392B'};"></span>${
           r.xlookup ? esc(r.xlookup) : esc(r.combined)
-        }</td>
+        }${r.xlookup ? `<a class="ifs-arr" href="${esc(ifsArrivalUrl(r))}" onclick="event.stopPropagation()" title="Open in IFS: Register Arrivals voor PO ${esc(r.po)} regel ${esc(r.item)}">🔗</a>` : ''}</td>
       <td class="cell-supplier" title="${esc(r.colSupplier || '')}">${esc(_capStr(r.colSupplier || '—', 18))}</td>
       <td class="cell-qty">${
         r.colF || r.expColO
