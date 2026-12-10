@@ -1015,10 +1015,12 @@ td.hs-unknown { background: rgba(255,255,255,.03) !important; }
 
 /* Hoofdtabel "Nog te verwerken" — vaste kolombreedtes + uitlijning */
 #result-table { table-layout: fixed; width: 100%; }
-#result-table th:nth-child(1), #result-table td:nth-child(1) { width: 208px; }   /* IHC PO + Item */
-#result-table th:nth-child(2), #result-table td:nth-child(2) { width: 150px; }   /* Leverancier */
-#result-table th:nth-child(3), #result-table td:nth-child(3) { width: 75px;  }   /* Qty */
-#result-table th:nth-child(5), #result-table td:nth-child(5) { width: 116px; text-align: right; } /* Status, uiterst rechts */
+#result-table th:nth-child(1), #result-table td:nth-child(1) { width: 40px; text-align: center; } /* ✓ Opgeboekt */
+#result-table th:nth-child(2), #result-table td:nth-child(2) { width: 208px; }   /* IHC PO + Item */
+#result-table th:nth-child(3), #result-table td:nth-child(3) { width: 150px; }   /* Leverancier */
+#result-table th:nth-child(4), #result-table td:nth-child(4) { width: 110px; }   /* Qty */
+#result-table th:nth-child(6), #result-table td:nth-child(6) { width: 170px; text-align: right; } /* Status, uiterst rechts */
+#result-table tr.detail-row td { width: auto; text-align: left; }
 /* kolom 4 (Description) krijgt de resterende ruimte; lange tekst → ellipsis */
 #result-table td.cell-location { overflow: hidden; text-overflow: ellipsis; }
 

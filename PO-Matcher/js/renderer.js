@@ -2,6 +2,75 @@
 // ── Render ────────────────────────────────────────────────────────────────
 let visibleRows = [];
 
+// ── Opboeken: vinkje per regel + "waar was ik" ─────────────────────────────
+// Bewaard in deze browser (localStorage), dus ook na verversen of opnieuw
+// verwerken. Sleutel = IHC PO + Item (zelfde als de eerste kolom).
+const BOOK_KEY = 'ihcPoBooked', BOOK_LAST = 'ihcPoBookedLast';
+function _bookLoad() { try { return JSON.parse(localStorage.getItem(BOOK_KEY) || '{}'); } catch (e) { return {}; } }
+function _bookSave(m) { try { localStorage.setItem(BOOK_KEY, JSON.stringify(m)); } catch (e) {} }
+// Eén PO-regel kan veel moederregels hebben (bijv. 35 medicijnen op -1-1): sleutel per
+// moederregel = PO+Item | omschrijving | collo | aantal (+ volgnummer bij exacte dubbelen).
+function _bookEnsureIds() {
+  const src = (typeof allRows !== 'undefined' && allRows.length) ? allRows : visibleRows;
+  if (!src.length || src[0]._bid) return;
+  const seen = {};
+  src.forEach(r => {
+    const base = [r.xlookup || r.combined, r.colE, r.colCollo, r.colF].map(v => String(v ?? '').trim().toLowerCase()).join('|');
+    seen[base] = (seen[base] || 0) + 1;
+    r._bid = seen[base] > 1 ? base + '#' + seen[base] : base;
+  });
+}
+function _bookId(r) { if (!r._bid) _bookEnsureIds(); return r._bid || String(r.xlookup || r.combined || '').trim().toLowerCase(); }
+function _bookLast() { try { return localStorage.getItem(BOOK_LAST) || ''; } catch (e) { return ''; } }
+
+function toggleBooked(ev, cb) {
+  ev.stopPropagation();                        // niet de detailregel openklappen
+  const id = cb.dataset.bid, m = _bookLoad();
+  if (cb.checked) { m[id] = new Date().toISOString(); try { localStorage.setItem(BOOK_LAST, id); } catch (e) {} }
+  else delete m[id];
+  _bookSave(m);
+  const tr = cb.closest('tr');
+  tr.classList.toggle('booked', cb.checked);
+  _bookMarkLast();
+  _bookCount();
+}
+
+function _bookMarkLast() {
+  const last = _bookLast();
+  document.querySelectorAll('#result-tbody tr.book-last').forEach(t => t.classList.remove('book-last'));
+  if (!last) return;
+  const cb = document.querySelector(`#result-tbody input.book-cb[data-bid="${CSS.escape(last)}"]`);
+  if (cb) cb.closest('tr').classList.add('book-last');
+}
+
+function _bookCount() {
+  const el = document.getElementById('book-count');
+  if (!el) return;
+  const m = _bookLoad();
+  const n = visibleRows.filter(r => m[_bookId(r)]).length;
+  el.textContent = visibleRows.length ? `✓ ${n} / ${visibleRows.length} opgeboekt` : '';
+}
+
+function bookJumpLast() {
+  const last = _bookLast();
+  const cb = last && document.querySelector(`#result-tbody input.book-cb[data-bid="${CSS.escape(last)}"]`);
+  if (!cb) { alert(last ? 'De regel waar je was staat niet in de huidige weergave (filter of zoekterm?).' : 'Nog geen regel afgevinkt.'); return; }
+  const tr = cb.closest('tr');
+  // volgende nog niet afgevinkte regel tonen, anders de laatste zelf
+  let next = tr.nextElementSibling;
+  while (next && (next.classList.contains('detail-row') || next.classList.contains('booked'))) next = next.nextElementSibling;
+  (next || tr).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  (next || tr).classList.add('book-flash');
+  setTimeout(() => (next || tr).classList.remove('book-flash'), 1600);
+}
+
+function bookClearAll() {
+  if (!confirm('Alle opboek-vinkjes wissen?')) return;
+  _bookSave({}); try { localStorage.removeItem(BOOK_LAST); } catch (e) {}
+  document.querySelectorAll('#result-tbody input.book-cb').forEach(cb => { cb.checked = false; cb.closest('tr').classList.remove('booked', 'book-last'); });
+  _bookCount();
+}
+
 function renderTable(rows) {
   const tbody = document.getElementById('result-tbody');
   tbody.innerHTML = '';
@@ -18,6 +87,8 @@ function renderTable(rows) {
   }
 
   const frag = document.createDocumentFragment();
+  const booked = _bookLoad();
+  _bookEnsureIds();
 
   rows.forEach((r, idx) => {
     const tr = document.createElement('tr');
@@ -30,7 +101,11 @@ function renderTable(rows) {
       ? '<span class="badge-warn">✗ ALLEEN MOEDER</span>'
       : '<span class="badge-ok">✓ NOG TE VERWERKEN</span>';
 
+    const bid = _bookId(r), isBooked = !!booked[bid];
+    if (isBooked) tr.classList.add('booked');
     tr.innerHTML = `
+      <td class="cell-book" onclick="event.stopPropagation()"><input type="checkbox" class="book-cb" data-bid="${esc(bid)}" ${isBooked ? 'checked' : ''}
+        onclick="toggleBooked(event,this)" title="${isBooked ? 'Opgeboekt op ' + esc(new Date(booked[bid]).toLocaleString('nl-NL')) : 'Vink aan als deze regel is opgeboekt'}"></td>
       <td class="${r.xlookup ? 'match' : 'no-match'}" style="font-weight:700">
         <span class="expand-arrow">▶</span><span class="col-indicator" style="background:${r.xlookup ? '#70AD47' : '#C0392B'};"></span>${
           r.xlookup ? esc(r.xlookup) : esc(r.combined)
@@ -70,6 +145,8 @@ function renderTable(rows) {
   tbody.appendChild(frag);
   visibleRows = rows;
   document.getElementById('row-count').textContent = rows.length + ' rijen';
+  _bookMarkLast();
+  _bookCount();
 }
 
 function updateStats(rows, expColASize) {
@@ -121,6 +198,8 @@ function setFilter(filter, el) {
   const mrWrap   = document.getElementById('mr-toggle-wrap');
   const lateWrap = document.getElementById('late-sort-wrap');
   if (srch)     srch.style.display     = (isVal || isLate) ? 'none' : '';
+  const bookT = document.getElementById('book-tools');
+  if (bookT)    bookT.style.display    = (isVal || isLate) ? 'none' : '';
   if (mrWrap)   mrWrap.classList.toggle('visible', filter === 'match');
   if (lateWrap) lateWrap.style.display = isLate ? 'flex' : 'none';
 

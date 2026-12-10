@@ -6,8 +6,23 @@
 <title>Royal IHC — Expedite 2.0</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261210b">
   <link rel="stylesheet" href="../shared/nav.css">
+<style>
+/* Opboek-vinkjes */
+#result-table .th-book,#result-table .cell-book{width:34px;text-align:center;padding-left:6px;padding-right:6px}
+#result-table .book-cb{width:17px;height:17px;cursor:pointer;accent-color:#70AD47;vertical-align:middle}
+#result-table tr.booked>td{opacity:.45}
+#result-table tr.booked>td.cell-book{opacity:1}
+#result-table tr.book-last>td{box-shadow:inset 0 -2px 0 #F5B400}
+#result-table tr.book-last>td.cell-book{box-shadow:inset 3px 0 0 #F5B400,inset 0 -2px 0 #F5B400}
+#result-table tr.book-flash>td{background:rgba(245,180,0,.25)!important;transition:background .3s}
+.book-tools{display:inline-flex;align-items:center;gap:.4rem;margin-right:.5rem}
+.book-btn{border:1px solid var(--ihc-steel,#1e3a6e);background:transparent;color:inherit;border-radius:6px;padding:.3rem .6rem;cursor:pointer;font-size:.75rem;font-family:inherit}
+.book-btn:hover{border-color:#F5B400;color:#F5B400}
+.book-btn-clear{padding:.3rem .45rem;opacity:.7}
+.book-count{font-size:.72rem;opacity:.75;white-space:nowrap}
+</style>
 </head>
 <body>
 <script src="../shared/site-gate.js"></script>
@@ -146,6 +161,11 @@
           <span class="lp-toggle-slider"></span>
         </span>
       </label>
+      <span class="book-tools" id="book-tools">
+        <button type="button" class="book-btn" onclick="bookJumpLast()" title="Scroll naar de eerste nog niet afgevinkte regel na je laatste vinkje">📍 Waar was ik?</button>
+        <span class="book-count" id="book-count"></span>
+        <button type="button" class="book-btn book-btn-clear" onclick="bookClearAll()" title="Alle opboek-vinkjes wissen">✕</button>
+      </span>
       <input class="search-box search-box-sm" id="search-box" placeholder="Zoek…" oninput="applyFilters()">
       <span class="row-count" id="row-count"></span>
     </div>
@@ -156,6 +176,7 @@
         <table id="result-table">
           <thead>
             <tr>
+              <th class="th-book" title="Vinkje = opgeboekt. Wordt bewaard in deze browser.">✓</th>
               <th class="res-sortable" data-sort="ref" onclick="setResSort('ref')" style="cursor:pointer;user-select:none" title="Sorteer op IHC PO + Item">IHC PO + Item <small>Expediting referentie</small><span class="res-arrow"></span></th>
               <th class="res-sortable" data-sort="supplier" onclick="setResSort('supplier')" style="cursor:pointer;user-select:none" title="Sorteer op Leverancier">Leverancier <small>Moeder · Kol K</small><span class="res-arrow"></span></th>
               <th class="res-sortable" data-sort="qty" onclick="setResSort('qty')" style="cursor:pointer;user-select:none" title="Sorteer op Qty">Qty <small>Moeder F / Exp O</small><span class="res-arrow"></span></th>
@@ -197,7 +218,7 @@
 <script src="js/expediting-autoload.js?v=20261209b"></script>
 <script src="js/parser.js"></script>
 <script src="js/matcher.js"></script>
-<script src="js/renderer.js?v=20261202"></script>
+<script src="js/renderer.js?v=20261210b"></script>
 <script src="js/export.js"></script>
 <script src="js/validator.js"></script>
 <script src="../shared/shared.js"></script>
