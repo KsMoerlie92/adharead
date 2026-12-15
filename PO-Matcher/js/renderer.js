@@ -8,13 +8,40 @@ let visibleRows = [];
 const IFS_BASE    = 'https://ihc.ifs.cloud:48080/client/runtime/Ifs.Fnd.Explorer.application';
 const IFS_COMPANY = '233';
 const IFS_ARR_WIN = 'tbwRegisterArrivals_Cust';
-function ifsArrivalUrl(r) {
+// Sleutel per regel = Order No ^ Line No ^ Release No (zoals IFS hem zelf in zipParam zet)
+function ifsArrivalKey(r) {
   const po = String(r.po || '').replace(/^'/, '').trim();
   const m  = String(r.item || '').replace(/^'/, '').trim().match(/^-?(\d+)-(\d+)/);
-  if (!po) return '';
-  const q = ['SOURCE_REF1=' + encodeURIComponent(po)];            // Order No
-  if (m) q.push('SOURCE_REF2=' + m[1], 'SOURCE_REF3=' + m[2]);    // Line No, Release No
-  return IFS_BASE + '?url=' + encodeURIComponent('ifsapf:' + IFS_ARR_WIN + '?action=get&' + q.join('&') + '&COMPANY=' + IFS_COMPANY);
+  return po && m ? `${po}^${m[1]}^${m[2]}` : '';
+}
+async function _ifsGzipB64(str) {
+  const cs = new CompressionStream('gzip');
+  const w = cs.writable.getWriter(); w.write(new TextEncoder().encode(str)); w.close();
+  const buf = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// Tot 25 regels als key1…keyN, daarboven gecomprimeerd in zipParam (gescheiden met \x1e)
+async function ifsArrivalUrlKeys(keys) {
+  let q;
+  if (keys.length <= 25) q = keys.map((k, i) => 'key' + (i + 1) + '=' + encodeURIComponent(k)).join('&');
+  else if (window.CompressionStream) q = 'zipParam=' + encodeURIComponent(await _ifsGzipB64(keys.join('\x1e')));
+  else throw new Error('Deze browser kan de lange IFS-link niet bouwen — gebruik een recente Edge of Chrome.');
+  return IFS_BASE + '?url=' + encodeURIComponent('ifsapf:' + IFS_ARR_WIN + '?action=get&' + q + '&COMPANY=' + IFS_COMPANY);
+}
+function ifsArrivalUrl(r) {
+  const k = ifsArrivalKey(r);
+  return k ? IFS_BASE + '?url=' + encodeURIComponent('ifsapf:' + IFS_ARR_WIN + '?action=get&key1=' + encodeURIComponent(k) + '&COMPANY=' + IFS_COMPANY) : '';
+}
+// Knop: alle zichtbare (nog niet afgevinkte) regels in één keer openen in IFS
+async function ifsOpenAllVisible() {
+  const booked = _bookLoad();
+  const rows = visibleRows.filter(r => r.xlookup && !booked[_bookId(r)]);
+  const keys = [...new Set(rows.map(ifsArrivalKey).filter(Boolean))];
+  if (!keys.length) { alert('Geen (nog niet afgevinkte) regels in beeld om in IFS te openen.'); return; }
+  if (keys.length > 500 && !confirm(`${keys.length} PO-regels in één keer openen in IFS? Dat kan even duren. Tip: filter eerst op project of zoek op leverancier/PO.`)) return;
+  try { window.location.href = await ifsArrivalUrlKeys(keys); }
+  catch (e) { alert(e.message); }
 }
 
 // ── Opboeken: vinkje per regel + "waar was ik" ─────────────────────────────
