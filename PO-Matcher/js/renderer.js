@@ -249,6 +249,8 @@ function setFilter(filter, el) {
   if (srch)     srch.style.display     = (isVal || isLate) ? 'none' : '';
   const bookT = document.getElementById('book-tools');
   if (bookT)    bookT.style.display    = (isVal || isLate) ? 'none' : '';
+  const locW = document.getElementById('res-loc-wrap');
+  if (locW)     locW.style.display     = (isVal || isLate) ? 'none' : '';
   if (mrWrap)   mrWrap.classList.toggle('visible', filter === 'match');
   if (lateWrap) lateWrap.style.display = isLate ? 'flex' : 'none';
 
@@ -307,6 +309,25 @@ function _updateResArrows() {
   });
 }
 
+// ── Locatie-filter (zoals in het Legplan) ──────────────────────────────────
+// Onthoudt welke locaties UIT staan, zodat nieuwe locaties standaard meedoen.
+let _resLocOff = new Set();
+let _resLocs = [];
+const _resLocOf = r => String(r.colLocation || '').trim() || '(geen locatie)';
+function _resBuildLocFilter(baseRows) {
+  const list = document.getElementById('res-loc-list');
+  if (!list) return;
+  const cnt = new Map();
+  baseRows.forEach(r => { const l = _resLocOf(r); cnt.set(l, (cnt.get(l) || 0) + 1); });
+  _resLocs = [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'nl', { numeric: true })).map(e => e[0]);
+  const allOn = _resLocs.every(l => !_resLocOff.has(l));
+  list.innerHTML = `<label class="res-loc-item res-loc-all"><input type="checkbox" ${allOn ? 'checked' : ''} onchange="resSelectAllLocs(this.checked)"><b>Alle locaties</b></label>` +
+    _resLocs.map((l, i) => `<label class="res-loc-item"><input type="checkbox" ${_resLocOff.has(l) ? '' : 'checked'} onchange="resToggleLoc(${i}, this.checked)">${esc(l)} <span class="res-loc-n">${cnt.get(l)}</span></label>`).join('');
+}
+function resToggleLoc(i, on) { const l = _resLocs[i]; if (l === undefined) return; on ? _resLocOff.delete(l) : _resLocOff.add(l); applyFilters(); }
+function resSelectAllLocs(on) { _resLocOff = on ? new Set() : new Set(_resLocs); applyFilters(); }
+function resOnlyLoc(loc) { _resLocOff = new Set(_resLocs.filter(l => l !== loc)); applyFilters(); }
+
 function applyFilters() {
   const q       = document.getElementById('search-box').value.toLowerCase();
   const hideNRY = document.getElementById('toggle-mr-nry')?.checked ?? false;
@@ -322,6 +343,10 @@ function applyFilters() {
       return mrVal !== 'not received yet' && mrVal !== '';
     });
   }
+
+  // Locatie-filter: keuzelijst opbouwen op basis van het huidige tabblad, dan filteren
+  _resBuildLocFilter(rows);
+  if (_resLocOff.size) rows = rows.filter(r => !_resLocOff.has(_resLocOf(r)));
 
   if (q) {
     rows = rows.filter(r =>

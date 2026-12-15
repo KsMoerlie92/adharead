@@ -22,6 +22,14 @@
 .book-btn:hover{border-color:#F5B400;color:#F5B400}
 .book-btn-clear{padding:.3rem .45rem;opacity:.7}
 .book-count{font-size:.72rem;opacity:.75;white-space:nowrap}
+.res-loc-wrap{display:flex;flex-direction:column;gap:.35rem;margin:.3rem 0 .6rem;padding:.5rem .7rem;background:var(--navy,#0A1628);border:1px solid var(--steel,#1e3a6e);border-radius:3px}
+.res-loc-title{font-family:var(--mono,monospace);font-size:.62rem;color:var(--teal,#00B4D8);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.res-loc-list{display:flex;flex-wrap:wrap;gap:.3rem .9rem;max-height:96px;overflow:auto}
+.res-loc-list:empty{display:none}
+.res-loc-item{display:flex;align-items:center;gap:.3rem;font-family:var(--mono,monospace);font-size:.7rem;white-space:nowrap;cursor:pointer}
+.res-loc-item.res-loc-all{color:var(--teal,#00B4D8);font-weight:600}
+.res-loc-item input{accent-color:var(--teal,#00B4D8)}
+.res-loc-n{opacity:.55;font-size:.62rem}
 #result-table .ifs-arr{margin-left:.45rem;font-size:.85rem;text-decoration:none;opacity:.7;transition:opacity .15s,transform .15s;display:inline-block}
 #result-table .ifs-arr:hover{opacity:1;transform:scale(1.15)}
 </style>
@@ -172,6 +180,10 @@
       <input class="search-box search-box-sm" id="search-box" placeholder="Zoek…" oninput="applyFilters()">
       <span class="row-count" id="row-count"></span>
     </div>
+    <div class="res-loc-wrap" id="res-loc-wrap">
+      <span class="res-loc-title">📍 Locatie — alleen goederen op deze locatie(s)</span>
+      <div class="res-loc-list" id="res-loc-list"></div>
+    </div>
 
     <!-- Table -->
     <div class="table-wrap" id="result-table-wrap">
@@ -221,7 +233,7 @@
 <script src="js/expediting-autoload.js?v=20261209b"></script>
 <script src="js/parser.js"></script>
 <script src="js/matcher.js"></script>
-<script src="js/renderer.js?v=20261215"></script>
+<script src="js/renderer.js?v=20261215b"></script>
 <script src="js/export.js"></script>
 <script src="js/validator.js"></script>
 <script src="../shared/shared.js"></script>
