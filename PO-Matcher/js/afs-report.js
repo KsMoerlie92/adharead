@@ -141,17 +141,73 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
     msg('✓ .eml gedownload — open het bestand: Outlook opent de mail klaar om te versturen.');
   }
 
-  function downloadXlsx(R) {
+  // Lichte kleur per project (rij-achtergrond in de Excel-export)
+  const PROJ_FILLS = ['DDEBF7', 'E2EFDA', 'FFF2CC', 'FCE4D6', 'EDE1F5', 'D9F2F2', 'F8E1E7', 'E7E6E6', 'DFF0D8', 'FFE9C7'];
+
+  function loadExcelJS() {
+    if (window.ExcelJS) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+      sc.onload = () => res(); sc.onerror = () => rej(new Error('ExcelJS kon niet geladen worden'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  // ExcelJS schrijft datums als UTC: lokale datum → UTC-middernacht, anders toont Excel een dag eerder
+  const utc = d => d ? new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) : null;
+
+  async function downloadXlsx(R) {
+    msg('Excel maken…');
+    try { await loadExcelJS(); } catch (e) { msg('Excel maken lukt niet: ' + e.message); return; }
     const H = ['Project', 'Deliveryref', 'IHC PO', 'Item', 'Omschrijving', 'Aantal', 'UoM', 'Leverancier', 'Collo', 'Gross Weight (kg)', 'Volume M3',
       'Planned Delivery Date', 'Latest Wanted Receipt Date', 'Incoterm', 'Status', 'In expeditinglijst'];
-    const data = [H].concat(R.lines.map(o => [o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.w || '', o.v || '',
-      o.plan || '', o.lwr || '', o.terms, o.status, o.inExp ? 'ja' : 'nee']));
-    const ws = XLSX.utils.aoa_to_sheet(data, { cellDates: true, dateNF: 'dd-mm-yyyy' });
-    ws['!cols'] = [8, 13, 12, 7, 42, 8, 7, 28, 7, 10, 9, 12, 12, 10, 14, 10].map(w => ({ wch: w }));
-    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: data.length - 1, c: H.length - 1 } }) };
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Onderweg naar AFS');
-    XLSX.writeFile(wb, `Dagrapport_AFS_onderweg_${dmy(new Date())}.xlsx`);
-    msg('✓ Excel gedownload.');
+    const W = [9, 13, 12, 8, 42, 8, 7, 28, 7, 10, 9, 13, 13, 10, 14, 10];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Onderweg naar AFS', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = H.map((h, i) => ({ header: h, width: W[i] }));
+    const hr = ws.getRow(1);
+    hr.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Arial', size: 10 };
+    hr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1628' } };
+    hr.alignment = { vertical: 'middle', wrapText: true }; hr.height = 30;
+
+    // Projectkleuren in vaste volgorde (alfabetisch), zodat een project altijd dezelfde kleur houdt
+    const projs = [...new Set(R.lines.map(o => o.proj || '(leeg)'))].sort((a, b) => a.localeCompare(b, 'nl', { numeric: true }));
+    const fillOf = {}; projs.forEach((p, i) => { fillOf[p] = 'FF' + PROJ_FILLS[i % PROJ_FILLS.length]; });
+    const thin = { style: 'thin', color: { argb: 'FFD0D7E2' } };
+
+    R.lines.forEach(o => {
+      const row = ws.addRow([o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.w || null, o.v || null,
+        utc(o.plan), utc(o.lwr), o.terms, o.status, o.inExp ? 'ja' : 'nee']);
+      const fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillOf[o.proj || '(leeg)'] } };
+      row.eachCell({ includeEmpty: true }, (c, col) => {
+        c.fill = fill; c.font = { name: 'Arial', size: 10 }; c.border = { top: thin, bottom: thin, left: thin, right: thin };
+        if (col === 12 || col === 13) c.numFmt = 'dd-mm-yyyy';
+        if (col === 10 || col === 11) c.numFmt = '#,##0.0';
+      });
+      // verstreken = rood, binnen 7 dagen = oranje (zoals in de mail)
+      if (o.plan) {
+        const late = o.plan < R.today, soon = !late && o.plan - R.today <= 7 * 864e5;
+        if (late || soon) row.getCell(12).font = { name: 'Arial', size: 10, bold: true, color: { argb: late ? 'FFD91F2C' : 'FFB26A00' } };
+      }
+    });
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, R.lines.length + 1), column: H.length } };
+
+    // Legenda: kleur per project
+    const lg = wb.addWorksheet('Legenda');
+    lg.columns = [{ header: 'Project', width: 14 }, { header: 'Regels', width: 10 }];
+    lg.getRow(1).font = { bold: true, name: 'Arial' };
+    projs.forEach(p => {
+      const r = lg.addRow([p, R.lines.filter(o => (o.proj || '(leeg)') === p).length]);
+      r.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillOf[p] } };
+      r.font = { name: 'Arial', size: 10 };
+    });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Dagrapport_AFS_onderweg_${dmy(new Date())}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
+    msg('✓ Excel gedownload — elke kleur is een project (zie blad Legenda).');
   }
 
   async function copyHtml(R) {
