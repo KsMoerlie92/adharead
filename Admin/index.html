@@ -196,7 +196,7 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
 <script src="../shared/expediting-data.js?v=20261123c"></script>
 <script src="../shared/inspection-rules.js"></script>
 <script src="../shared/fat-data.js"></script>
-<script src="../shared/moederlijst-data.js?v=20261209"></script>
+<script src="../shared/moederlijst-data.js?v=20261216"></script>
 <script>
 const dz=document.getElementById('dz'),fi=document.getElementById('file');
 let _lastCommitJSON=null, _lastFatJSON=null;
@@ -310,7 +310,8 @@ showStatus();
       rb.disabled=false;
       const mb=(last.length/1048576).toFixed(1);
       msg.innerHTML='Blad "'+esc(t.sheet)+'": <b>'+t.rows.length.toLocaleString('nl-NL')+'</b> regels in <b>'+Object.keys(t.perProject).length+'</b> project(en) · '+mb+' MB ✓ — commit het gedownloade moederlijst-data.json naar shared/';
-      st.innerHTML='<div class="status ok">Nieuw ingelezen (nog niet op de site tot je commit): <b>'+esc(file.name)+'</b></div>'+projTable(t.perProject);
+      st.innerHTML='<div class="status ok">Nieuw ingelezen (nog niet op de site tot je commit): <b>'+esc(file.name)+'</b></div>'+projTable(t.perProject)+
+        (t.merged&&t.merged.length?'<p class="muted" style="margin-top:.6rem">Kolommen met afwijkende kopnaam samengevoegd: '+t.merged.map(esc).join(' · ')+'</p>':'');
     }catch(err){ msg.textContent='Fout: '+err.message; } };
     r.readAsArrayBuffer(file);
   }

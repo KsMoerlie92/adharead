@@ -47,30 +47,63 @@
     return u8 && u8.length > 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0;
   }
 
-  /** Workbook → compacte tabel { sheet, headers, rows, projKey, perProject } */
+  // Datumkolommen: altijd als dd-mm-jjjj opslaan (ook als Excel/Power Query er een getal van maakte)
+  const DATE_COLS = ['received', 'dateload', 'etd', 'eta', 'deliveredtoproductiondate', 'actualarrivalvietnamyard'];
+  const pad = n => String(n).padStart(2, '0');
+  function asDmy(raw, txt) {
+    if (raw instanceof Date && !isNaN(raw)) return `${pad(raw.getDate())}-${pad(raw.getMonth() + 1)}-${raw.getFullYear()}`;
+    const s = String(raw ?? '').trim();
+    if (/^\d{5}(\.\d+)?$/.test(s)) {                              // Excel-serienummer (bijv. 46012)
+      const n = Math.floor(parseFloat(s));
+      if (n > 30000 && n < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + n * 864e5); return `${pad(d.getUTCDate())}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`; }
+    }
+    return txt;
+  }
+  // Kopnaam opschonen: regeleinden/spaties weg; vergelijken zonder spaties/tekens
+  // ("Shipment " = "Shipment", "HSCode" = "HS Code", "\nItem description" = "Item description")
+  const cleanHead = h => String(h ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+  /** Workbook → compacte tabel { sheet, headers, rows, projKey, perProject, merged } */
   function fromWorkbook(wb) {
     const sheet = findSheet(wb);
     if (!sheet) throw new Error('Geen werkblad met kolom "IHC PO" gevonden. Bladen: ' + wb.SheetNames.join(', '));
-    const objs = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '', raw: false });
+    const ws = wb.Sheets[sheet];
+    const objs = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+    const raws = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
     if (!objs.length) throw new Error('Werkblad "' + sheet + '" bevat geen regels.');
-    let headers = Object.keys(objs[0]);
-    // Lege naamloze kolommen (__EMPTY…) zonder inhoud weglaten; kolom A t/m E altijd houden (positie-afhankelijk)
-    headers = headers.filter((h, i) => i < 5 || !/^__EMPTY/.test(h) || objs.some(o => String(o[h]).trim()));
-    const poKey = headers[2];
+    const srcHeads = Object.keys(objs[0]);
+    // Kolommen met dezelfde (opgeschoonde) naam samenvoegen tot één kolom
+    const groups = [], byKey = {};
+    srcHeads.forEach((h, i) => {
+      const nm = cleanHead(h), k = norm(nm);
+      const empty = !objs.some(o => String(o[h]).trim());
+      if (i >= 5 && empty && (/^__EMPTY/.test(h) || /^column\d+$/i.test(nm) || !k)) return;   // lege naamloze kolom
+      if (k && byKey[k]) { byKey[k].src.push(h); return; }
+      const g = { name: nm || h, key: k, src: [h] };
+      groups.push(g); if (k) byKey[k] = g;
+    });
+    const headers = groups.map(g => g.name);
+    const merged = groups.filter(g => g.src.length > 1).map(g => g.src.map(x => JSON.stringify(x)).join(' + ') + ' → ' + g.name);
+    const poIdx = 2;
     const rows = [];
-    for (const o of objs) {
-      if (!String(o[poKey] ?? '').trim()) continue;              // regels zonder IHC PO tellen niet mee
-      const r = headers.map(h => { const v = o[h]; return v === undefined || v === null ? '' : String(v); });
+    objs.forEach((o, ri) => {
+      const raw = raws[ri] || {};
+      const r = groups.map(g => {
+        let v = '', rv = '';
+        for (const h of g.src) { const t = o[h]; if (t !== undefined && t !== null && String(t).trim() !== '') { v = String(t); rv = raw[h]; break; } }
+        return v && DATE_COLS.includes(g.key) ? asDmy(rv, v) : v;
+      });
+      if (!String(r[poIdx] ?? '').trim()) return;                 // regels zonder IHC PO tellen niet mee
       while (r.length && r[r.length - 1] === '') r.pop();        // lege staart weg (kleiner bestand)
       rows.push(r);
-    }
+    });
     const projKey = projectKey(headers);
     const perProject = {};
     if (projKey) {
       const pi = headers.indexOf(projKey);
       rows.forEach(r => { const p = String(r[pi] ?? '').trim().toUpperCase() || '(leeg)'; perProject[p] = (perProject[p] || 0) + 1; });
     }
-    return { sheet, headers, rows, projKey, perProject };
+    return { sheet, headers, rows, projKey, perProject, merged };
   }
 
   function buildCommitJSON(t, meta) {
