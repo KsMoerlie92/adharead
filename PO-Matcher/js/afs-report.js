@@ -80,12 +80,18 @@
     out.sort((a, b) => ((a.plan ? +a.plan : 9e15) - (b.plan ? +b.plan : 9e15)) ||
       a.proj.localeCompare(b.proj) || a.sup.localeCompare(b.sup) || a.po.localeCompare(b.po) || a.item.localeCompare(b.item, 'nl', { numeric: true }));
 
+    // Niet (meer) in de expeditinglijst = PO-regel is in IFS al ontvangen/afgesloten.
+    // Die zijn dus niet onderweg: apart tonen zodat de moederlijst (MR ID) bijgewerkt wordt.
+    const done = out.filter(o => !o.inExp);
+    const open = out.filter(o => o.inExp);
+    out.length = 0; open.forEach(o => out.push(o));
+
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const collos = new Set(out.filter(o => o.collo).map(o => o.ref + '|' + o.collo));
     const perProj = {};
     out.forEach(o => { perProj[o.proj || '(leeg)'] = (perProj[o.proj || '(leeg)'] || 0) + 1; });
     return {
-      lines: out, today,
+      lines: out, done, today,
       tot: { n: out.length, collo: collos.size, w: out.reduce((s, o) => s + o.w, 0), v: out.reduce((s, o) => s + o.v, 0),
              pos: new Set(out.map(o => o.po)).size, sups: new Set(out.map(o => o.sup).filter(Boolean)).size,
              late: out.filter(o => o.plan && o.plan < today).length, week: out.filter(o => o.plan && o.plan >= today && o.plan - today <= 7 * 864e5).length },
@@ -108,7 +114,7 @@
       return `<tr><td ${td}>${esc(o.proj)}</td><td ${td} nowrap>${esc(o.ref)}</td><td ${td} nowrap>${esc(o.po)}-${esc(o.item)}</td>` +
         `<td ${td}>${esc(o.desc)}</td><td ${td} nowrap>${esc(o.qty)} ${esc(o.uom)}</td><td ${td}>${esc(o.sup)}</td>` +
         `<td ${td}>${esc(o.collo)}</td><td ${td} align="right">${o.w ? f1(o.w) : ''}</td><td ${td} align="right">${o.v ? f1(o.v) : ''}</td>` +
-        `<td ${td} nowrap><span style="${dc}">${o.plan ? dmy(o.plan) : (o.inExp ? '—' : 'niet in expediting')}</span></td>` +
+        `<td ${td} nowrap><span style="${dc}">${o.plan ? dmy(o.plan) : 'geen datum'}</span></td>` +
         `<td ${td}>${esc(o.terms)}</td><td ${td}>${esc(o.status)}</td></tr>`;
     };
     return `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#222">
@@ -123,6 +129,10 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
 <th ${th}>Project</th><th ${th}>Deliveryref</th><th ${th}>PO-Item</th><th ${th}>Omschrijving</th><th ${th}>Aantal</th><th ${th}>Leverancier</th>
 <th ${th}>Collo</th><th ${th}>Kg</th><th ${th}>m³</th><th ${th}>Gepland</th><th ${th}>Incoterm</th><th ${th}>Status</th></tr></thead>
 <tbody>${R.lines.map(row).join('') || `<tr><td ${td} colspan="12"><i>Geen goederen onderweg.</i></td></tr>`}</tbody></table>
+${R.done.length ? `<p style="margin-top:16px"><b>Moederlijst bijwerken (${R.done.length} regel${R.done.length === 1 ? '' : 's'})</b> — staat in de moederlijst nog op <i>Not Received Yet</i>, maar de PO-regel staat niet meer open in de bedrijfsbrede expeditinglijst (al ontvangen/afgesloten in IFS). Graag MR ID, Location en Received in de moederlijst aanvullen.</p>
+<table style="border-collapse:collapse;width:100%"><thead><tr>
+<th ${th}>Project</th><th ${th}>Deliveryref</th><th ${th}>PO-Item</th><th ${th}>Omschrijving</th><th ${th}>Aantal</th><th ${th}>Leverancier</th><th ${th}>Collo</th></tr></thead>
+<tbody>${R.done.map(o => `<tr><td ${td}>${esc(o.proj)}</td><td ${td} nowrap>${esc(o.ref)}</td><td ${td} nowrap>${esc(o.po)}-${esc(o.item)}</td><td ${td}>${esc(o.desc)}</td><td ${td} nowrap>${esc(o.qty)} ${esc(o.uom)}</td><td ${td}>${esc(o.sup)}</td><td ${td}>${esc(o.collo)}</td></tr>`).join('')}</tbody></table>` : ''}
 <p style="font-size:9pt;color:#9fb0c8;margin-top:10px">Automatisch gegenereerd met IHC Expedite 2.0 — Expediting Tool.</p></div>`;
   }
 
@@ -143,11 +153,13 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
 
   function downloadXlsx(R) {
     const H = ['Project', 'Deliveryref', 'IHC PO', 'Item', 'Omschrijving', 'Aantal', 'UoM', 'Leverancier', 'Collo', 'Gross Weight (kg)', 'Volume M3',
-      'Planned Delivery Date', 'Latest Wanted Receipt Date', 'Incoterm', 'Status', 'In expeditinglijst'];
+      'Planned Delivery Date', 'Latest Wanted Receipt Date', 'Incoterm', 'Status', 'Soort'];
     const data = [H].concat(R.lines.map(o => [o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.w || '', o.v || '',
-      o.plan || '', o.lwr || '', o.terms, o.status, o.inExp ? 'ja' : 'nee']));
+      o.plan || '', o.lwr || '', o.terms, o.status, 'Onderweg']),
+      R.done.map(o => [o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.w || '', o.v || '',
+      '', '', '', '', 'Moederlijst bijwerken (al verwerkt in IFS)']));
     const ws = XLSX.utils.aoa_to_sheet(data, { cellDates: true, dateNF: 'dd-mm-yyyy' });
-    ws['!cols'] = [8, 13, 12, 7, 42, 8, 7, 28, 7, 10, 9, 12, 12, 10, 14, 10].map(w => ({ wch: w }));
+    ws['!cols'] = [8, 13, 12, 7, 42, 8, 7, 28, 7, 10, 9, 12, 12, 10, 14, 34].map(w => ({ wch: w }));
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: data.length - 1, c: H.length - 1 } }) };
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Onderweg naar AFS');
     XLSX.writeFile(wb, `Dagrapport_AFS_onderweg_${dmy(new Date())}.xlsx`);
@@ -210,7 +222,8 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
     document.getElementById('afs-eml').onclick = () => downloadEml(R);
     document.getElementById('afs-copy').onclick = () => copyHtml(R);
     document.getElementById('afs-xlsx').onclick = () => downloadXlsx(R);
-    msg(`${R.tot.n} regel(s) onderweg · ${R.tot.late} met verstreken leverdatum · ${R.tot.week} binnen 7 dagen`);
+    msg(`${R.tot.n} regel(s) onderweg · ${R.tot.late} met verstreken leverdatum · ${R.tot.week} binnen 7 dagen` +
+        (R.done.length ? ` · ${R.done.length} al verwerkt in IFS (moederlijst bijwerken)` : ''));
     document.getElementById('afs-ov').classList.add('on');
     document.getElementById('afs-modal').classList.add('on');
   }
