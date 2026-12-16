@@ -45,6 +45,8 @@
       qty: key(s, 'Quantity'), uom: key(s, 'UoM', 'Unit of measure'), sup: key(s, 'Name of Supplier', 'Supplier'),
       collo: key(s, 'Collo'), w: key(s, 'Gross Weight (kg)', 'Gross Weight', 'Weight gross'), v: key(s, 'Volume M3', 'Volume'),
       rem: key(s, 'Remarks'),
+      pack: key(s, 'Type of packaging'), l: key(s, 'Length cm', 'Length'), wd: key(s, 'Width cm', 'Width'),
+      h: key(s, 'Height cm', 'Height'), nw: key(s, 'Nett Weight (kg)', 'Nett Weight', 'Net Weight'),
     };
     if (!K.mr) return { error: 'Kolom "MR ID" niet gevonden in de moederlijst.' };
 
@@ -70,6 +72,8 @@
         desc: String(r[K.desc] ?? '').split('\n')[0].trim(), qty: String(r[K.qty] ?? '').trim(), uom: String(r[K.uom] ?? '').trim(),
         sup: String(r[K.sup] ?? '').trim(), collo: String(r[K.collo] ?? '').trim(),
         w: num(r[K.w]), v: num(r[K.v]), rem: K.rem ? String(r[K.rem] ?? '').trim() : '',
+        nw: K.nw ? num(r[K.nw]) : 0, pack: K.pack ? String(r[K.pack] ?? '').trim() : '',
+        l: K.l ? num(r[K.l]) : 0, wd: K.wd ? num(r[K.wd]) : 0, h: K.h ? num(r[K.h]) : 0,
         plan: e && EK.plan ? toDate(e[EK.plan]) : null, lwr: e && EK.lwr ? toDate(e[EK.lwr]) : null,
         terms: e && EK.terms ? String(e[EK.terms] ?? '').trim() : '',
         status: e ? String((EK.dstat && e[EK.dstat]) || (EK.stat && e[EK.stat]) || '').trim() : '',
@@ -160,9 +164,11 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
   async function downloadXlsx(R) {
     msg('Excel maken…');
     try { await loadExcelJS(); } catch (e) { msg('Excel maken lukt niet: ' + e.message); return; }
-    const H = ['Project', 'Deliveryref', 'IHC PO', 'Item', 'Omschrijving', 'Aantal', 'UoM', 'Leverancier', 'Collo', 'Gross Weight (kg)', 'Volume M3',
+    const H = ['Project', 'Deliveryref', 'IHC PO', 'Item', 'Omschrijving', 'Aantal', 'UoM', 'Leverancier', 'Collo', 'Type of packaging',
+      'Length cm', 'Width cm', 'Height cm', 'Gross Weight (kg)', 'Nett Weight (kg)', 'Volume M3',
       'Planned Delivery Date', 'Latest Wanted Receipt Date', 'Incoterm', 'Status', 'In expeditinglijst'];
-    const W = [9, 13, 12, 8, 42, 8, 7, 28, 7, 10, 9, 13, 13, 10, 14, 10];
+    const W = [9, 13, 12, 8, 42, 8, 7, 28, 7, 12, 8, 8, 8, 10, 10, 9, 13, 13, 10, 14, 10];
+    const C_DATE = [17, 18], C_DIM = [11, 12, 13], C_KG = [14, 15], C_M3 = 16, C_PLAN = 17;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Onderweg naar AFS', { views: [{ state: 'frozen', ySplit: 1 }] });
     ws.columns = H.map((h, i) => ({ header: h, width: W[i] }));
@@ -177,18 +183,23 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
     const thin = { style: 'thin', color: { argb: 'FFD0D7E2' } };
 
     R.lines.forEach(o => {
-      const row = ws.addRow([o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.w || null, o.v || null,
+      // volume: uit de moederlijst, anders berekend uit L × B × H (cm → m³)
+      const vol = o.v || (o.l && o.wd && o.h ? o.l * o.wd * o.h / 1e6 : 0);
+      const row = ws.addRow([o.proj, o.ref, o.po, o.item, o.desc, o.qty, o.uom, o.sup, o.collo, o.pack,
+        o.l || null, o.wd || null, o.h || null, o.w || null, o.nw || null, vol ? Math.round(vol * 1000) / 1000 : null,
         utc(o.plan), utc(o.lwr), o.terms, o.status, o.inExp ? 'ja' : 'nee']);
       const fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillOf[o.proj || '(leeg)'] } };
       row.eachCell({ includeEmpty: true }, (c, col) => {
         c.fill = fill; c.font = { name: 'Arial', size: 10 }; c.border = { top: thin, bottom: thin, left: thin, right: thin };
-        if (col === 12 || col === 13) c.numFmt = 'dd-mm-yyyy';
-        if (col === 10 || col === 11) c.numFmt = '#,##0.0';
+        if (C_DATE.includes(col)) c.numFmt = 'dd-mm-yyyy';
+        if (C_DIM.includes(col)) c.numFmt = '#,##0';
+        if (C_KG.includes(col)) c.numFmt = '#,##0.0';
+        if (col === C_M3) c.numFmt = '0.000';
       });
       // verstreken = rood, binnen 7 dagen = oranje (zoals in de mail)
       if (o.plan) {
         const late = o.plan < R.today, soon = !late && o.plan - R.today <= 7 * 864e5;
-        if (late || soon) row.getCell(12).font = { name: 'Arial', size: 10, bold: true, color: { argb: late ? 'FFD91F2C' : 'FFB26A00' } };
+        if (late || soon) row.getCell(C_PLAN).font = { name: 'Arial', size: 10, bold: true, color: { argb: late ? 'FFD91F2C' : 'FFB26A00' } };
       }
     });
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, R.lines.length + 1), column: H.length } };
