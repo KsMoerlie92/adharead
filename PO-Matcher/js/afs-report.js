@@ -248,8 +248,7 @@ Gesorteerd op geplande leverdatum (Planned Delivery Date uit de bedrijfsbrede ex
 #afs-modal .afs-x{background:none;border:none;color:#8FA3BF;font-size:1.3rem;cursor:pointer}
 #afs-prev{flex:1;width:calc(100% - 1.6rem);border:none;background:#fff;margin:.8rem;border-radius:5px}
 #afs-msg{padding:0 1rem .7rem;font-size:.78rem;color:#8FA3BF;min-height:1.1em}
-.btn-afs{width:100%;margin-top:.5rem;padding:.6rem;border-radius:6px;border:1px solid #00B4D8;background:rgba(0,180,216,.08);color:#00B4D8;cursor:pointer;font-family:inherit;font-weight:600;font-size:.8rem}
-.btn-afs:hover{background:rgba(0,180,216,.18)}`;
+`;
     document.head.appendChild(css);
     const ov = document.createElement('div'); ov.id = 'afs-ov';
     const md = document.createElement('div'); md.id = 'afs-modal';

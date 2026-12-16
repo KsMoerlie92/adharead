@@ -116,11 +116,11 @@
         <div class="loader" id="loader"></div>
         <span id="btn-label">▶ Verwerken</span>
       </button>
+      <button class="btn-export visible btn-afs" id="btn-afs-report" onclick="AfsReport.open()" title="Alle regels uit de moederlijst met MR ID = Not Received Yet, aangevuld met leverdatum uit de expeditinglijst — als mail, Excel of kopie">
+        📬 Dagrapport AFS
+      </button>
       <button class="btn-export" id="btn-export" onclick="exportExcel()">
         ↓ Exporteer Excel
-      </button>
-      <button class="btn-afs" id="btn-afs-report" onclick="AfsReport.open()" title="Alle regels uit de moederlijst met MR ID = Not Received Yet, aangevuld met leverdatum uit de expeditinglijst — als mail, Excel of kopie">
-        📬 Dagrapport onderweg naar AFS
       </button>
       <div class="status-msg" id="status-msg">Laad beide bestanden om te beginnen</div>
     </div>
@@ -238,7 +238,7 @@
 <script src="js/matcher.js"></script>
 <script src="js/renderer.js?v=20261215b"></script>
 <script src="js/export.js"></script>
-<script src="js/afs-report.js?v=20261216f"></script>
+<script src="js/afs-report.js?v=20261216g"></script>
 <script src="js/validator.js"></script>
 <script src="../shared/shared.js"></script>
 </body>
