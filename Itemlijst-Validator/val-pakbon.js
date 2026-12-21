@@ -92,6 +92,38 @@ Regels:
 - "country_of_origin" als ISO-2-code (NL, DE, CN …). "hs_code" alleen cijfers.
 - "collo": het collonummer/colli-id zoals op de pakbon (bv. "1", "1/3", "C-01").`;
 
+  // ── Claude API (Anthropic) — pilot: eigen sleutel, rechtstreeks vanuit de browser ──
+  const b64 = async f => { const u8 = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  async function callClaude(files, hint) {
+    const c = cfg();
+    if (!c.claudeKey) throw new Error('Vul eerst bij ⚙️ Instellingen je Claude API-sleutel in (console.anthropic.com → API keys).');
+    const content = [];
+    for (const f of files) {
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        if (f.size > 32 * 1024 * 1024) throw new Error(f.name + ' is groter dan 32 MB.');
+        content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: await b64(f) } });   // PDF direct, geen omzetting
+      } else if (/^image\//.test(f.type)) {
+        const url = await imageToDataUrl(f);
+        content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: url.split(',')[1] } });
+      } else throw new Error('Onbekend bestandstype: ' + f.name + ' (gebruik PDF, JPG of PNG)');
+    }
+    content.push({ type: 'text', text: 'Lees deze pakbon uit.' + (hint && hint.length ? ' Bekende IHC-PO-nummers in de itemlijst: ' + hint.join(', ') + '.' : '') + ' Antwoord alleen met de JSON.' });
+    let r;
+    try {
+      r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': c.claudeKey, 'anthropic-version': c.claudeVersion || '2023-06-01',
+                   'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: c.claudeModel || 'claude-sonnet-5-5', max_tokens: 8000, system: PROMPT, messages: [{ role: 'user', content }] }),
+      });
+    } catch (e) { throw new Error('Geen verbinding met de Claude API (' + e.message + '). Mogelijk blokkeert het IHC-netwerk api.anthropic.com.'); }
+    if (!r.ok) throw new Error('Claude API gaf ' + r.status + ': ' + (await r.text()).slice(0, 300));
+    const j = await r.json();
+    const txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const m = txt.match(/\{[\s\S]*\}/);
+    try { return JSON.parse(m ? m[0] : txt); } catch (e) { throw new Error('Antwoord was geen geldige JSON.'); }
+  }
+
   async function callAI(images, hint) {
     const userText = 'Lees deze pakbon uit.' + (hint && hint.length ? ' Bekende IHC-PO-nummers in de itemlijst: ' + hint.join(', ') + '.' : '');
     // Productie: eigen API (Azure Function, managed identity) — geen sleutel in de browser
@@ -256,11 +288,16 @@ Regels:
         <button class="pb-x" id="pb-close" title="Sluiten (Esc)">✕</button></div>
       <div class="pb-body">
         <div class="pb-set" id="pb-set" style="display:none">
-          <label>Azure OpenAI-endpoint<input type="text" id="pb-endpoint" placeholder="https://<naam>.openai.azure.com"></label>
-          <label>Deployment (vision-model, bv. gpt-4o)<input type="text" id="pb-deployment" placeholder="gpt-4o"></label>
-          <label>API-versie<input type="text" id="pb-apiversion" placeholder="2024-10-21"></label>
-          <label>Sleutel (alleen in deze browser bewaard)<input type="password" id="pb-key" autocomplete="off"></label>
-          <div style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF">Prototype: de sleutel blijft in deze browser. Voor productie gaat dit via een Azure Function met managed identity — dan is hier niets in te vullen.</div>
+          <label style="grid-column:1/-1">AI-engine<select id="pb-provider">
+            <option value="azure">Azure OpenAI (IHC-tenant)</option>
+            <option value="claude">Claude API (Anthropic) — pilot met eigen sleutel</option></select></label>
+          <label data-p="claude">Claude API-sleutel (alleen in deze browser bewaard)<input type="password" id="pb-claudekey" autocomplete="off" placeholder="sk-ant-…"></label>
+          <label data-p="claude">Model<input type="text" id="pb-claudemodel" placeholder="claude-sonnet-5-5"></label>
+          <label data-p="azure">Azure OpenAI-endpoint<input type="text" id="pb-endpoint" placeholder="https://<naam>.openai.azure.com"></label>
+          <label data-p="azure">Deployment (vision-model, bv. gpt-4o)<input type="text" id="pb-deployment" placeholder="gpt-4o"></label>
+          <label data-p="azure">API-versie<input type="text" id="pb-apiversion" placeholder="2024-10-21"></label>
+          <label data-p="azure">Sleutel (alleen in deze browser bewaard)<input type="password" id="pb-key" autocomplete="off"></label>
+          <div style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF">Pilot: de sleutel blijft in deze browser; de pakbon gaat naar de gekozen AI-dienst. Voor productie gaat dit via een Azure Function met managed identity — dan is hier niets in te vullen.</div>
         </div>
         <div class="pb-dz" id="pb-dz">📄 Sleep de pakbon hierheen (PDF, JPG of PNG — meerdere bestanden mag) of klik om te kiezen
           <input type="file" id="pb-file" accept=".pdf,image/*" multiple hidden></div>
@@ -274,9 +311,14 @@ Regels:
     md.querySelector('#pb-settings-btn').onclick = () => { set.style.display = set.style.display === 'none' ? 'grid' : 'none'; };
     if (window.PAKBON_API) md.querySelector('#pb-settings-btn').style.display = 'none';
     const c = cfg();
-    [['pb-endpoint', 'endpoint'], ['pb-deployment', 'deployment'], ['pb-apiversion', 'apiVersion'], ['pb-key', 'key']].forEach(([id, k]) => {
+    [['pb-endpoint', 'endpoint'], ['pb-deployment', 'deployment'], ['pb-apiversion', 'apiVersion'], ['pb-key', 'key'],
+     ['pb-claudekey', 'claudeKey'], ['pb-claudemodel', 'claudeModel']].forEach(([id, k]) => {
       const el = md.querySelector('#' + id); el.value = c[k] || ''; el.onchange = () => { const n = cfg(); n[k] = el.value.trim(); saveCfg(n); };
     });
+    const prov = md.querySelector('#pb-provider');
+    const showProv = () => md.querySelectorAll('#pb-set [data-p]').forEach(l => { l.style.display = l.dataset.p === prov.value ? '' : 'none'; });
+    prov.value = c.provider === 'claude' ? 'claude' : 'azure'; showProv();
+    prov.onchange = () => { const n = cfg(); n.provider = prov.value; saveCfg(n); showProv(); };
     const dz = md.querySelector('#pb-dz'), fi = md.querySelector('#pb-file');
     dz.onclick = e => { if (e.target === dz) fi.click(); };
     fi.onchange = () => { if (fi.files.length) run([...fi.files]); fi.value = ''; };
@@ -290,7 +332,7 @@ Regels:
       if (typeof runValidation === 'function') runValidation();
       setTimeout(() => alert(`Pakbon ${R.slipNo || ''} verwerkt: ${filled} veld(en) aangevuld${added ? `, ${added} extra item(s) toegevoegd onder de regel waar ze bij horen (blauwe markering) — maak er met de rode + een L-Part van` : ''}.`), 50);
     };
-    if (!cfg().endpoint && !window.PAKBON_API) set.style.display = 'grid';
+    if (!window.PAKBON_API && !(cfg().endpoint || cfg().claudeKey)) set.style.display = 'grid';
   }
   const msg = t => { const el = document.getElementById('pb-msg'); if (el) el.textContent = t; };
 
@@ -298,11 +340,17 @@ Regels:
     const res = document.getElementById('pb-result'); res.innerHTML = '';
     document.getElementById('pb-apply').disabled = true;
     try {
-      msg('Pakbon omzetten naar afbeeldingen…');
-      const { images, pages } = await filesToImages(files);
-      msg(`${images.length} pagina('s) naar Azure OpenAI gestuurd — uitlezen…${pages > MAX_PAGES ? ` (alleen de eerste ${MAX_PAGES} van ${pages})` : ''}`);
       const pos = [...new Set(_valRows.map(r => digits(r.cells[COL.C])).filter(Boolean))].slice(0, 30);
-      const data = await callAI(images, pos);
+      let data;
+      if (!window.PAKBON_API && cfg().provider === 'claude') {
+        msg(`${files.length} bestand(en) naar de Claude API gestuurd — uitlezen…`);
+        data = await callClaude(files, pos);
+      } else {
+        msg('Pakbon omzetten naar afbeeldingen…');
+        const { images, pages } = await filesToImages(files);
+        msg(`${images.length} pagina('s) naar Azure OpenAI gestuurd — uitlezen…${pages > MAX_PAGES ? ` (alleen de eerste ${MAX_PAGES} van ${pages})` : ''}`);
+        data = await callAI(images, pos);
+      }
       const lines = Array.isArray(data && data.lines) ? data.lines : [];
       if (!lines.length) throw new Error('Er zijn geen regels op de pakbon herkend.');
       const matchIdx = match(lines);
@@ -347,7 +395,10 @@ Regels:
     ensureModal();
     document.getElementById('pb-ov').classList.add('on');
     document.getElementById('pb-modal').classList.add('on');
-    msg(window.PAKBON_API ? 'Koppeling via de Pakbon-API.' : (cfg().endpoint ? 'Prototype: rechtstreeks naar ' + cfg().endpoint : 'Vul eerst de Azure OpenAI-instellingen in.'));
+    const c = cfg();
+    msg(window.PAKBON_API ? 'Koppeling via de Pakbon-API.'
+      : c.provider === 'claude' ? (c.claudeKey ? 'Pilot: Claude API (' + (c.claudeModel || 'claude-sonnet-5-5') + ') met je eigen sleutel.' : 'Vul eerst je Claude API-sleutel in.')
+      : (c.endpoint ? 'Prototype: rechtstreeks naar ' + c.endpoint : 'Kies een AI-engine en vul de instellingen in.'));
   }
 
   window.ValPakbon = { open, match, score, apply, callAI, _setResult: r => { R = r; } };
