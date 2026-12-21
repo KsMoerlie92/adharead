@@ -2,8 +2,8 @@
 // Itemlijst Validator — Pakbon uitlezen met AI (Azure OpenAI)
 // ───────────────────────────────────────────────────────────────────────────
 // 1. Upload de pakbon van de leverancier (PDF of foto/scan).
-// 2. De pagina's gaan als afbeelding naar Azure OpenAI (vision-model, bv. gpt-4o),
-//    dat de regels als JSON teruggeeft.
+// 2. Standaard leest een LOKAAL AI-model (Ollama op de eigen pc, gratis) de pakbon:
+//    er gaat niets naar buiten. Alternatief: Azure OpenAI binnen de IHC-tenant.
 // 3. Elke pakbonregel wordt gekoppeld aan een itemlijstregel (PO, Line-Release,
 //    artikelnummer, omschrijving) en vult daar alleen LEGE velden aan.
 // 4. Pakbonregels zonder match kun je toevoegen: ze komen direct onder de regel
@@ -92,36 +92,61 @@ Regels:
 - "country_of_origin" als ISO-2-code (NL, DE, CN …). "hs_code" alleen cijfers.
 - "collo": het collonummer/colli-id zoals op de pakbon (bv. "1", "1/3", "C-01").`;
 
-  // ── Claude API (Anthropic) — pilot: eigen sleutel, rechtstreeks vanuit de browser ──
-  const b64 = async f => { const u8 = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
-  async function callClaude(files, hint) {
+  // ── Lokale AI (Ollama op de eigen pc) — gratis, er gaat niets naar buiten ──
+  // Digitale PDF's: de tekstlaag wordt met pdf.js uitgelezen en als tekst gestuurd
+  // (veel sneller). Scans/foto's: de pagina's gaan als afbeelding naar een
+  // vision-model (bv. qwen3-vl:8b of qwen2.5vl:7b).
+  async function pdfText(file) {
+    await loadPdfJs();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let out = '';
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const tc = await (await pdf.getPage(p)).getTextContent();
+      // regels opbouwen op basis van de y-positie, zodat tabellen leesbaar blijven
+      const lines = new Map();
+      tc.items.forEach(it => { const y = Math.round(it.transform[5]); (lines.get(y) || lines.set(y, []).get(y)).push(it); });
+      const txt = [...lines.entries()].sort((a, b) => b[0] - a[0])
+        .map(([, its]) => its.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str).join('  ').trim()).filter(Boolean).join('\n');
+      out += `--- pagina ${p} ---\n${txt}\n`;
+    }
+    return { text: out, pages: pdf.numPages };
+  }
+  async function callLocal(files, hint, onStep) {
     const c = cfg();
-    if (!c.claudeKey) throw new Error('Vul eerst bij ⚙️ Instellingen je Claude API-sleutel in (console.anthropic.com → API keys).');
-    const content = [];
+    const base = (c.localUrl || 'http://localhost:11434').replace(/\/+$/, '');
+    const model = c.localModel || 'qwen3-vl:8b';
+    let text = '', images = [];
     for (const f of files) {
       if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
-        if (f.size > 32 * 1024 * 1024) throw new Error(f.name + ' is groter dan 32 MB.');
-        content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: await b64(f) } });   // PDF direct, geen omzetting
-      } else if (/^image\//.test(f.type)) {
-        const url = await imageToDataUrl(f);
-        content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: url.split(',')[1] } });
-      } else throw new Error('Onbekend bestandstype: ' + f.name + ' (gebruik PDF, JPG of PNG)');
+        const t = c.localTextFirst === false ? { text: '', pages: 1 } : await pdfText(f);
+        if (t.text.replace(/---.*---|\s/g, '').length > 80 * t.pages) { text += `\n=== ${f.name} ===\n` + t.text; onStep && onStep('tekst'); }
+        else { const r = await pdfToImages(f); images.push(...r.images); onStep && onStep('beeld'); }
+      } else if (/^image\//.test(f.type)) images.push(await imageToDataUrl(f));
+      else throw new Error('Onbekend bestandstype: ' + f.name + ' (gebruik PDF, JPG of PNG)');
     }
-    content.push({ type: 'text', text: 'Lees deze pakbon uit.' + (hint && hint.length ? ' Bekende IHC-PO-nummers in de itemlijst: ' + hint.join(', ') + '.' : '') + ' Antwoord alleen met de JSON.' });
+    const user = (text ? 'Hieronder de tekst van de pakbon (uit de PDF gelezen):\n' + text + '\n\n' : '') +
+      'Lees deze pakbon uit.' + (hint && hint.length ? ' Bekende IHC-PO-nummers in de itemlijst: ' + hint.join(', ') + '.' : '') + ' Antwoord alleen met de JSON.';
+    const msg = { role: 'user', content: user };
+    if (images.length) msg.images = images.slice(0, MAX_PAGES).map(u => u.split(',')[1]);
     let r;
     try {
-      r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': c.claudeKey, 'anthropic-version': c.claudeVersion || '2023-06-01',
-                   'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: c.claudeModel || 'claude-sonnet-5-5', max_tokens: 8000, system: PROMPT, messages: [{ role: 'user', content }] }),
+      r = await fetch(base + '/api/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, stream: false, format: 'json', options: { temperature: 0, num_ctx: 16384 },
+          messages: [{ role: 'system', content: PROMPT }, msg] }),
       });
-    } catch (e) { throw new Error('Geen verbinding met de Claude API (' + e.message + '). Mogelijk blokkeert het IHC-netwerk api.anthropic.com.'); }
-    if (!r.ok) throw new Error('Claude API gaf ' + r.status + ': ' + (await r.text()).slice(0, 300));
+    } catch (e) {
+      throw new Error(`Geen verbinding met de lokale AI op ${base}. Staat Ollama aan? Zet zo nodig OLLAMA_ORIGINS zodat deze site erbij mag (zie de uitleg bij ⚙️ Instellingen).`);
+    }
+    if (!r.ok) {
+      const t = await r.text();
+      if (r.status === 404 && /model/i.test(t)) throw new Error(`Model "${model}" staat niet op deze pc. Haal het op met:  ollama pull ${model}`);
+      throw new Error('Lokale AI gaf ' + r.status + ': ' + t.slice(0, 300));
+    }
     const j = await r.json();
-    const txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    const txt = (j.message && j.message.content) || '';
     const m = txt.match(/\{[\s\S]*\}/);
-    try { return JSON.parse(m ? m[0] : txt); } catch (e) { throw new Error('Antwoord was geen geldige JSON.'); }
+    try { return JSON.parse(m ? m[0] : txt); } catch (e) { throw new Error('Het lokale model gaf geen geldige JSON terug. Probeer een groter model of een scherpere scan.'); }
   }
 
   async function callAI(images, hint) {
@@ -289,15 +314,20 @@ Regels:
       <div class="pb-body">
         <div class="pb-set" id="pb-set" style="display:none">
           <label style="grid-column:1/-1">AI-engine<select id="pb-provider">
-            <option value="azure">Azure OpenAI (IHC-tenant)</option>
-            <option value="claude">Claude API (Anthropic) — pilot met eigen sleutel</option></select></label>
-          <label data-p="claude">Claude API-sleutel (alleen in deze browser bewaard)<input type="password" id="pb-claudekey" autocomplete="off" placeholder="sk-ant-…"></label>
-          <label data-p="claude">Model<input type="text" id="pb-claudemodel" placeholder="claude-sonnet-5-5"></label>
+            <option value="local">Lokaal op deze pc (Ollama) — gratis, er gaat niets naar buiten</option>
+            <option value="azure">Azure OpenAI (IHC-tenant)</option></select></label>
+          <label data-p="local">Adres lokale AI<input type="text" id="pb-localurl" placeholder="http://localhost:11434"></label>
+          <label data-p="local">Model (vision)<input type="text" id="pb-localmodel" placeholder="qwen3-vl:8b"></label>
+          <label data-p="local" style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="pb-localtext" checked> Digitale PDF: alleen de tekst sturen (veel sneller)</label>
+          <div data-p="local" style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF;line-height:1.5">
+            Eenmalig: installeer Ollama (gratis, ollama.com) → <code>ollama pull qwen3-vl:8b</code> →
+            sta deze site toe: Windows-omgevingsvariabele <code>OLLAMA_ORIGINS</code> = <code>${esc(location.origin)}</code> en start Ollama opnieuw.
+            Vraagt de browser of de site het lokale netwerk mag gebruiken: kies Toestaan.</div>
           <label data-p="azure">Azure OpenAI-endpoint<input type="text" id="pb-endpoint" placeholder="https://<naam>.openai.azure.com"></label>
           <label data-p="azure">Deployment (vision-model, bv. gpt-4o)<input type="text" id="pb-deployment" placeholder="gpt-4o"></label>
           <label data-p="azure">API-versie<input type="text" id="pb-apiversion" placeholder="2024-10-21"></label>
           <label data-p="azure">Sleutel (alleen in deze browser bewaard)<input type="password" id="pb-key" autocomplete="off"></label>
-          <div style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF">Pilot: de sleutel blijft in deze browser; de pakbon gaat naar de gekozen AI-dienst. Voor productie gaat dit via een Azure Function met managed identity — dan is hier niets in te vullen.</div>
+          <div data-p="azure" style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF">Azure: de sleutel blijft in deze browser; de pakbon blijft binnen de IHC-tenant. Voor productie gaat dit via een Azure Function met managed identity — dan is hier niets in te vullen.</div>
         </div>
         <div class="pb-dz" id="pb-dz">📄 Sleep de pakbon hierheen (PDF, JPG of PNG — meerdere bestanden mag) of klik om te kiezen
           <input type="file" id="pb-file" accept=".pdf,image/*" multiple hidden></div>
@@ -312,12 +342,14 @@ Regels:
     if (window.PAKBON_API) md.querySelector('#pb-settings-btn').style.display = 'none';
     const c = cfg();
     [['pb-endpoint', 'endpoint'], ['pb-deployment', 'deployment'], ['pb-apiversion', 'apiVersion'], ['pb-key', 'key'],
-     ['pb-claudekey', 'claudeKey'], ['pb-claudemodel', 'claudeModel']].forEach(([id, k]) => {
+     ['pb-localurl', 'localUrl'], ['pb-localmodel', 'localModel']].forEach(([id, k]) => {
       const el = md.querySelector('#' + id); el.value = c[k] || ''; el.onchange = () => { const n = cfg(); n[k] = el.value.trim(); saveCfg(n); };
     });
     const prov = md.querySelector('#pb-provider');
     const showProv = () => md.querySelectorAll('#pb-set [data-p]').forEach(l => { l.style.display = l.dataset.p === prov.value ? '' : 'none'; });
-    prov.value = c.provider === 'claude' ? 'claude' : 'azure'; showProv();
+    prov.value = c.provider === 'azure' ? 'azure' : 'local'; showProv();
+    const lt = md.querySelector('#pb-localtext'); lt.checked = c.localTextFirst !== false;
+    lt.onchange = () => { const n = cfg(); n.localTextFirst = lt.checked; saveCfg(n); };
     prov.onchange = () => { const n = cfg(); n.provider = prov.value; saveCfg(n); showProv(); };
     const dz = md.querySelector('#pb-dz'), fi = md.querySelector('#pb-file');
     dz.onclick = e => { if (e.target === dz) fi.click(); };
@@ -332,7 +364,7 @@ Regels:
       if (typeof runValidation === 'function') runValidation();
       setTimeout(() => alert(`Pakbon ${R.slipNo || ''} verwerkt: ${filled} veld(en) aangevuld${added ? `, ${added} extra item(s) toegevoegd onder de regel waar ze bij horen (blauwe markering) — maak er met de rode + een L-Part van` : ''}.`), 50);
     };
-    if (!window.PAKBON_API && !(cfg().endpoint || cfg().claudeKey)) set.style.display = 'grid';
+    if (!window.PAKBON_API && !cfg().provider) set.style.display = 'grid';
   }
   const msg = t => { const el = document.getElementById('pb-msg'); if (el) el.textContent = t; };
 
@@ -342,9 +374,11 @@ Regels:
     try {
       const pos = [...new Set(_valRows.map(r => digits(r.cells[COL.C])).filter(Boolean))].slice(0, 30);
       let data;
-      if (!window.PAKBON_API && cfg().provider === 'claude') {
-        msg(`${files.length} bestand(en) naar de Claude API gestuurd — uitlezen…`);
-        data = await callClaude(files, pos);
+      if (!window.PAKBON_API && (cfg().provider || 'local') === 'local') {
+        const t0 = Date.now();
+        msg(`Lokale AI (${cfg().localModel || 'qwen3-vl:8b'}) leest de pakbon op deze pc — dat kan een paar minuten duren…`);
+        const tick = setInterval(() => msg(`Lokale AI is bezig… ${Math.round((Date.now() - t0) / 1000)} s (er gaat niets naar buiten)`), 1000);
+        try { data = await callLocal(files, pos); } finally { clearInterval(tick); }
       } else {
         msg('Pakbon omzetten naar afbeeldingen…');
         const { images, pages } = await filesToImages(files);
@@ -397,8 +431,8 @@ Regels:
     document.getElementById('pb-modal').classList.add('on');
     const c = cfg();
     msg(window.PAKBON_API ? 'Koppeling via de Pakbon-API.'
-      : c.provider === 'claude' ? (c.claudeKey ? 'Pilot: Claude API (' + (c.claudeModel || 'claude-sonnet-5-5') + ') met je eigen sleutel.' : 'Vul eerst je Claude API-sleutel in.')
-      : (c.endpoint ? 'Prototype: rechtstreeks naar ' + c.endpoint : 'Kies een AI-engine en vul de instellingen in.'));
+      : (c.provider || 'local') === 'local' ? `Lokale AI op deze pc (${c.localModel || 'qwen3-vl:8b'} via ${c.localUrl || 'http://localhost:11434'}) — er gaat niets naar buiten.`
+      : (c.endpoint ? 'Azure OpenAI (IHC-tenant): ' + c.endpoint : 'Vul de Azure OpenAI-instellingen in.'));
   }
 
   window.ValPakbon = { open, match, score, apply, callAI, _setResult: r => { R = r; } };
