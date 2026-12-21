@@ -149,6 +149,35 @@ Regels:
     try { return JSON.parse(m ? m[0] : txt); } catch (e) { throw new Error('Het lokale model gaf geen geldige JSON terug. Probeer een groter model of een scherpere scan.'); }
   }
 
+  // ── Zonder AI: herkenning op regels (val-pakbon-rules.js) ────────────────
+  async function parseRules(files) {
+    if (!window.PakbonRules) throw new Error('Regels-module niet geladen.');
+    const all = { supplier: null, packing_slip_no: null, po_numbers: [], lines: [], files: [] };
+    for (const f of files) {
+      let r;
+      if (/\.(xlsx|xlsm|xls)$/i.test(f.name)) {
+        const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: true });
+        r = PakbonRules.parseSheets(wb.SheetNames.map(n => ({ name: n, aoa: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }) })), f.name);
+      } else if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        await loadPdfJs();
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+        const pages = []; let chars = 0;
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const tc = await (await pdf.getPage(p)).getTextContent();
+          pages.push(tc.items.map(i => { chars += (i.str || '').trim().length; return { str: i.str, x: i.transform[4], y: i.transform[5], w: i.width }; }));
+        }
+        if (chars < 40 * pdf.numPages) throw new Error(f.name + ' is een scan (geen tekst in de PDF). Zonder AI kan die niet gelezen worden: vraag de leverancier om een digitale PDF of Excel, of kies bij ⚙️ de lokale AI.');
+        r = PakbonRules.parsePdf(pages, f.name);
+      } else throw new Error(f.name + ': zonder AI worden alleen digitale PDF\'s en Excel-bestanden gelezen (geen foto\'s).');
+      all.files.push(`${f.name}: ${r.lines.length} regel(s)` + (r._rawLines > r.lines.length ? ` (${r._rawLines} samengevoegd)` : ''));
+      if (!all.packing_slip_no && r.packing_slip_no) all.packing_slip_no = r.packing_slip_no;
+      all.po_numbers.push(...r.po_numbers);
+      all.lines.push(...r.lines);
+    }
+    if (!all.supplier) all.supplier = files.map(f => f.name.replace(/\.[^.]+$/, '')).join(', ');
+    return all;
+  }
+
   async function callAI(images, hint) {
     const userText = 'Lees deze pakbon uit.' + (hint && hint.length ? ' Bekende IHC-PO-nummers in de itemlijst: ' + hint.join(', ') + '.' : '');
     // Productie: eigen API (Azure Function, managed identity) — geen sleutel in de browser
@@ -193,6 +222,8 @@ Regels:
     if (lr && line.po_line && digits(line.po_line) === lr.l) { s += 3; strong = true; if (!line.po_release || digits(line.po_release) === lr.r) s += 1; }
     const sc = str(line.supplier_code).toLowerCase(), rc = str(c[COL.I]).toLowerCase();
     if (sc && rc && (sc === rc || sc.replace(/\W/g, '') === rc.replace(/\W/g, ''))) { s += 4; strong = true; }
+    const cl = str(line.component).toLowerCase(), cr = str(c[COL.H]).toLowerCase();
+    if (cl && cr && (cl === cr || cl.startsWith(cr + '.') || cl.startsWith(cr + '-') || cr.startsWith(cl + '.'))) { s += 4; strong = true; }
     const sim = simil(line.description, c[COL.E]);
     s += 3 * sim; if (sim >= 0.6) strong = true;
     if (!strong) return -1;
@@ -207,6 +238,8 @@ Regels:
     pairs.sort((a, b) => b.s - a.s);
     const usedL = new Set(), usedR = new Set(), res = lines.map(() => null);
     pairs.forEach(p => { if (usedL.has(p.li) || usedR.has(p.ri)) return; usedL.add(p.li); usedR.add(p.ri); res[p.li] = p.ri; });
+    // Tweede ronde: dezelfde component/regel in meerdere collo's → mag op een al gekoppelde regel
+    pairs.forEach(p => { if (usedL.has(p.li) || p.s < 6) return; usedL.add(p.li); res[p.li] = p.ri; });
     return res;
   }
   // Beste "hoort bij"-regel voor een extra item: zelfde PO, meest gelijkende omschrijving
@@ -226,7 +259,7 @@ Regels:
   const FIELDS = [
     ['collo', 'R'], ['package_type', 'S'], ['length_cm', 'T'], ['width_cm', 'U'], ['height_cm', 'V'],
     ['gross_kg', 'X'], ['net_kg', 'Y'], ['hs_code', 'O'], ['country_of_origin', 'N'],
-    ['serial_no', 'J'], ['supplier_code', 'I'], ['description', 'E'], ['quantity', 'F'], ['uom', 'G'],
+    ['serial_no', 'J'], ['supplier_code', 'I'], ['description', 'E'], ['quantity', 'F'], ['uom', 'G'], ['component', 'H'],
   ];
   const fmtVal = (k, v) => k === 'country_of_origin' ? str(v).toUpperCase().slice(0, 2) : k === 'hs_code' ? digits(v) : v;
   function plannedFills(ln, row) {
@@ -314,7 +347,8 @@ Regels:
       <div class="pb-body">
         <div class="pb-set" id="pb-set" style="display:none">
           <label style="grid-column:1/-1">AI-engine<select id="pb-provider">
-            <option value="local">Lokaal op deze pc (Ollama) — gratis, er gaat niets naar buiten</option>
+            <option value="rules">Zonder AI — herkenning op regels (digitale PDF + Excel)</option>
+            <option value="local">Lokale AI op deze pc (Ollama) — ook voor scans</option>
             <option value="azure">Azure OpenAI (IHC-tenant)</option></select></label>
           <label data-p="local">Adres lokale AI<input type="text" id="pb-localurl" placeholder="http://localhost:11434"></label>
           <label data-p="local">Model (vision)<input type="text" id="pb-localmodel" placeholder="qwen3-vl:8b"></label>
@@ -329,8 +363,8 @@ Regels:
           <label data-p="azure">Sleutel (alleen in deze browser bewaard)<input type="password" id="pb-key" autocomplete="off"></label>
           <div data-p="azure" style="grid-column:1/-1;font-size:.7rem;color:#8FA3BF">Azure: de sleutel blijft in deze browser; de pakbon blijft binnen de IHC-tenant. Voor productie gaat dit via een Azure Function met managed identity — dan is hier niets in te vullen.</div>
         </div>
-        <div class="pb-dz" id="pb-dz">📄 Sleep de pakbon hierheen (PDF, JPG of PNG — meerdere bestanden mag) of klik om te kiezen
-          <input type="file" id="pb-file" accept=".pdf,image/*" multiple hidden></div>
+        <div class="pb-dz" id="pb-dz">📄 Sleep de pakbon/paklijst hierheen (PDF of Excel; foto's alleen met AI — meerdere bestanden mag) of klik om te kiezen
+          <input type="file" id="pb-file" accept=".pdf,.xlsx,.xlsm,.xls,image/*" multiple hidden></div>
         <div id="pb-result"></div>
       </div><div id="pb-msg"></div>`;
     document.body.appendChild(ov); document.body.appendChild(md);
@@ -347,7 +381,7 @@ Regels:
     });
     const prov = md.querySelector('#pb-provider');
     const showProv = () => md.querySelectorAll('#pb-set [data-p]').forEach(l => { l.style.display = l.dataset.p === prov.value ? '' : 'none'; });
-    prov.value = c.provider === 'azure' ? 'azure' : 'local'; showProv();
+    prov.value = ['azure', 'local'].includes(c.provider) ? c.provider : 'rules'; showProv();
     const lt = md.querySelector('#pb-localtext'); lt.checked = c.localTextFirst !== false;
     lt.onchange = () => { const n = cfg(); n.localTextFirst = lt.checked; saveCfg(n); };
     prov.onchange = () => { const n = cfg(); n.provider = prov.value; saveCfg(n); showProv(); };
@@ -364,7 +398,7 @@ Regels:
       if (typeof runValidation === 'function') runValidation();
       setTimeout(() => alert(`Pakbon ${R.slipNo || ''} verwerkt: ${filled} veld(en) aangevuld${added ? `, ${added} extra item(s) toegevoegd onder de regel waar ze bij horen (blauwe markering) — maak er met de rode + een L-Part van` : ''}.`), 50);
     };
-    if (!window.PAKBON_API && !cfg().provider) set.style.display = 'grid';
+
   }
   const msg = t => { const el = document.getElementById('pb-msg'); if (el) el.textContent = t; };
 
@@ -374,7 +408,11 @@ Regels:
     try {
       const pos = [...new Set(_valRows.map(r => digits(r.cells[COL.C])).filter(Boolean))].slice(0, 30);
       let data;
-      if (!window.PAKBON_API && (cfg().provider || 'local') === 'local') {
+      const isXls = f => /\.(xlsx|xlsm|xls)$/i.test(f.name);
+      if ((cfg().provider || 'rules') === 'rules' || files.every(isXls)) {
+        msg('Pakbon uitlezen zonder AI (herkenning op regels, alles blijft in de browser)…');
+        data = await parseRules(files);
+      } else if (!window.PAKBON_API && cfg().provider === 'local') {
         const t0 = Date.now();
         msg(`Lokale AI (${cfg().localModel || 'qwen3-vl:8b'}) leest de pakbon op deze pc — dat kan een paar minuten duren…`);
         const tick = setInterval(() => msg(`Lokale AI is bezig… ${Math.round((Date.now() - t0) / 1000)} s (er gaat niets naar buiten)`), 1000);
@@ -392,7 +430,7 @@ Regels:
             useMatch: lines.map(() => true), add: lines.map(() => true), parent: lines.map((ln, i) => matchIdx[i] == null ? guessParent(ln) : -1) };
       renderResult();
       const nMatch = matchIdx.filter(x => x != null).length;
-      msg(`${lines.length} pakbonregel(s) gelezen · ${nMatch} gekoppeld aan de itemlijst · ${lines.length - nMatch} extra. Controleer en klik op Toepassen.`);
+      msg(`${lines.length} pakbonregel(s) gelezen${data.files ? ' (' + data.files.join(' · ') + ')' : ''} · ${nMatch} gekoppeld aan de itemlijst · ${lines.length - nMatch} extra. Controleer en klik op Toepassen.`);
       document.getElementById('pb-apply').disabled = false;
     } catch (e) { msg('⚠️ ' + e.message); }
   }
@@ -431,7 +469,8 @@ Regels:
     document.getElementById('pb-modal').classList.add('on');
     const c = cfg();
     msg(window.PAKBON_API ? 'Koppeling via de Pakbon-API.'
-      : (c.provider || 'local') === 'local' ? `Lokale AI op deze pc (${c.localModel || 'qwen3-vl:8b'} via ${c.localUrl || 'http://localhost:11434'}) — er gaat niets naar buiten.`
+      : (c.provider || 'rules') === 'rules' ? 'Zonder AI: herkenning op regels — digitale PDF en Excel, alles blijft in de browser.'
+      : c.provider === 'local' ? `Lokale AI op deze pc (${c.localModel || 'qwen3-vl:8b'} via ${c.localUrl || 'http://localhost:11434'}) — er gaat niets naar buiten.`
       : (c.endpoint ? 'Azure OpenAI (IHC-tenant): ' + c.endpoint : 'Vul de Azure OpenAI-instellingen in.'));
   }
 
