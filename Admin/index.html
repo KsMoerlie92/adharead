@@ -131,6 +131,25 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
     <div id="ml-status" style="margin-top:.8rem"></div>
   </div>
 
+  <div class="panel" id="po-panel">
+    <h1 style="font-size:1.1rem;margin-bottom:.3rem">Project Overview <span class="muted" style="font-size:.8rem;font-weight:400">— totaal per schip (IFS)</span></h1>
+    <p class="lead" style="margin-bottom:.9rem">
+      Upload de Total Project Overview-export per project (één of meer bestanden tegelijk). Per Sub Project ID vervangt de nieuwe
+      upload de vorige; andere projecten blijven staan. Het KPI-dashboard (tab <b>E2E overzicht</b>) leest deze lijst.
+    </p>
+    <div class="dz" id="po-dz" onclick="document.getElementById('po-file').click()">
+      <p><b>Sleep Project Overview-bestanden hierheen</b> of klik om te kiezen</p>
+      <input type="file" id="po-file" accept=".xlsx,.xlsm,.xls" multiple hidden>
+      <p class="muted" style="margin-top:.6rem">Kolommen <code>Sub Project ID</code>, <code>Design Object Release Status</code> en <code>PO Order No</code> nodig</p>
+      <p class="muted" id="po-msg" style="margin-top:.4rem">—</p>
+    </div>
+    <p class="muted" style="margin-top:.9rem;line-height:1.55">
+      Na het inlezen wordt <code>project-overview-data.json</code> gedownload. Commit dat bestand naar <code>shared/</code> en deploy.
+      <button class="btn" id="po-redownload" style="margin-left:.4rem" disabled>↻ project-overview-data.json opnieuw downloaden</button>
+    </p>
+    <div id="po-status" style="margin-top:.8rem"></div>
+  </div>
+
   <div class="panel">
     <h1 style="font-size:1.1rem;margin-bottom:.6rem">Huidige status</h1>
     <div id="statusBox"></div>
@@ -197,6 +216,7 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
 <script src="../shared/inspection-rules.js"></script>
 <script src="../shared/fat-data.js"></script>
 <script src="../shared/moederlijst-data.js?v=20261216"></script>
+<script src="../shared/project-overview-data.js?v=20261221"></script>
 <script>
 const dz=document.getElementById('dz'),fi=document.getElementById('file');
 let _lastCommitJSON=null, _lastFatJSON=null;
@@ -321,6 +341,53 @@ showStatus();
   dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)read(f);});
   rb.onclick=()=>{ if(!last) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([last],{type:'application/json'})); a.download='moederlijst-data.json'; document.body.appendChild(a); a.click(); a.remove(); };
   showCentral();
+})();
+
+// ── Project Overview ───────────────────────────────────────────────────────
+(function(){
+  const dz=document.getElementById('po-dz'), fi=document.getElementById('po-file'), msg=document.getElementById('po-msg');
+  const rb=document.getElementById('po-redownload'), st=document.getElementById('po-status');
+  let last=null;
+  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const dl=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([last],{type:'application/json'})); a.download='project-overview-data.json'; document.body.appendChild(a); a.click(); a.remove(); };
+  function table(meta, freshSet){
+    const e=Object.entries(meta.perProject||{}).sort((a,b)=>a[0].localeCompare(b[0],'nl',{numeric:true}));
+    if(!e.length) return '';
+    return '<div class="kpis" style="display:flex;flex-wrap:wrap">'+e.map(([p,n])=>{
+      const m=(meta.projects||{})[p]||{}; const isNew=freshSet&&freshSet.has(p);
+      return '<div class="kpi"'+(isNew?' style="border-color:#00B4D8"':'')+'><b>'+n.toLocaleString('nl-NL')+'</b><small>'+esc(p)+(isNew?' · nieuw':'')+'</small>'+
+        (m.uploaded?'<small style="opacity:.6">'+new Date(m.uploaded).toLocaleDateString('nl-NL')+'</small>':'')+'</div>';
+    }).join('')+'</div>';
+  }
+  async function show(){
+    const c=await ProjectOverview.fetchCentral();
+    st.innerHTML = c ? '<div class="status ok">Actief op de site: <b>'+Object.keys(c.meta.perProject||{}).length+'</b> project(en) · <b>'+c.rows.length.toLocaleString('nl-NL')+'</b> regels</div>'+table(c.meta)
+                     : '<div class="status none">Nog geen Project Overview in <code>shared/</code>.</div>';
+  }
+  const readFile=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=ev=>{ try{
+      const u8=new Uint8Array(ev.target.result);
+      let wb; try{ wb=XLSX.read(u8,{type:'array',cellDates:true}); }
+      catch(err){ if(MoederData&&MoederData.isEncrypted(u8)) throw new Error(f.name+': versleuteld (gevoeligheidslabel) — kies een label zonder versleuteling.'); throw err; }
+      res({filename:f.name, t:ProjectOverview.fromWorkbook(wb)});
+    }catch(err){ rej(new Error(f.name+': '+err.message)); } }; r.readAsArrayBuffer(f); });
+  async function read(files){
+    msg.textContent='Inlezen…';
+    try{
+      const ups=[]; for(const f of files) ups.push(await readFile(f));
+      const existing=await ProjectOverview.fetchCentral();
+      const merged=ProjectOverview.merge(existing, ups);
+      last=JSON.stringify(merged); dl(); rb.disabled=false;
+      const fresh=new Set(); ups.forEach(u=>Object.keys(u.t.perProject).forEach(p=>fresh.add(p)));
+      msg.innerHTML='Ingelezen: <b>'+[...fresh].map(esc).join(', ')+'</b> · totaal '+merged.rows.length.toLocaleString('nl-NL')+' regels in '+Object.keys(merged.meta.perProject).length+' project(en) · '+(last.length/1048576).toFixed(1)+' MB ✓ — commit project-overview-data.json naar shared/';
+      st.innerHTML='<div class="status ok">Nieuw samengevoegd (nog niet op de site tot je commit)</div>'+table(merged.meta, fresh);
+    }catch(err){ msg.textContent='Fout: '+err.message; }
+  }
+  fi.onchange=e=>{ if(e.target.files.length) read([...e.target.files]); };
+  ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag');}));
+  dz.addEventListener('drop',e=>{ if(e.dataTransfer.files.length) read([...e.dataTransfer.files]); });
+  rb.onclick=()=>{ if(last) dl(); };
+  show();
 })();
 
 // ── Inspection Level — projectregels ────────────────────────────────────────

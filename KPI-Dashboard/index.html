@@ -8,7 +8,7 @@
   <link rel="icon" href="../shared/logo.png" />
   <title>Expediting KPI – Dashboard</title>
   <link rel="stylesheet" href="../shared/nav.css" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261221" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="../shared/expediting-core.js"></script>
@@ -32,7 +32,33 @@
     </div>
   </header>
 
-  <main class="container">
+  <nav class="kpi-tabs container" role="tablist" aria-label="Weergave">
+    <button class="kpi-tab" role="tab" data-tab="kpi" aria-selected="true">📊 KPI's expediting</button>
+    <button class="kpi-tab" role="tab" data-tab="e2e" aria-selected="false">🌐 E2E overzicht</button>
+  </nav>
+
+  <main class="container" id="e2eView" hidden>
+    <section class="e2e-head">
+      <div>
+        <h2 class="section-title" style="margin:0">E2E overzicht — wat kunnen we nog verwachten?</h2>
+        <p class="subtitle" style="margin:.2rem 0 0">Hele schip = 100% · nog te verwachten vanuit expediting · documenten · AFS · shipments</p>
+      </div>
+      <label class="e2e-sel">Project <select id="e2eProject" class="val-select"></select></label>
+    </section>
+    <section class="e2e-cards" id="e2eCards"><div class="muted">Laden…</div></section>
+    <section class="e2e-panel">
+      <h3>Hele schip = 100% per project</h3>
+      <div id="e2eChartWrap"><div style="position:relative;height:200px"><canvas id="e2eChart"></canvas></div></div>
+      <p id="e2eChartEmpty" class="muted" style="display:none">Nog geen Project Overview geüpload. Upload de Total Project Overview per project op de Admin-pagina.</p>
+    </section>
+    <section class="e2e-panel">
+      <h3>Per project</h3>
+      <div class="table-wrap"><table class="e2e-table" id="e2eTable"></table></div>
+    </section>
+    <p class="e2e-sources" id="e2eSources"></p>
+  </main>
+
+  <main class="container" id="kpiView">
 
     <section class="controls" aria-label="Filters">
       <div class="control">
@@ -120,6 +146,7 @@
   </footer>
 
   <script src="app.js"></script>
+  <script src="e2e.js?v=20261221"></script>
   <script src="../shared/shared.js"></script>
 
 </body>

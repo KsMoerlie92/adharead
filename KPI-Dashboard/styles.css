@@ -168,3 +168,30 @@ td.na{background:var(--na-bg); color:var(--na)}
   .btn{width:100%; text-align:center}
   .card-value{font-size:1.5rem}
 }
+
+/* ── Tabbladen + E2E overzicht ─────────────────────────────────────────── */
+.kpi-tabs{display:flex;gap:.4rem;padding-top:1rem;padding-bottom:0}
+.kpi-tab{border:1px solid var(--border);background:var(--card);color:var(--muted);padding:.55rem 1rem;border-radius:8px 8px 0 0;cursor:pointer;font:inherit;font-weight:600}
+.kpi-tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--ihc-red);box-shadow:inset 0 -3px 0 var(--ihc-red)}
+.e2e-head{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.e2e-sel{display:flex;align-items:center;gap:.5rem;font-weight:600;color:var(--muted)}
+.e2e-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem;margin-bottom:1rem}
+.e2e-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem;box-shadow:var(--shadow);border-left:4px solid var(--border)}
+.e2e-card.c0{border-left-color:#4A90C2}.e2e-card.c1{border-left-color:#E8B923}.e2e-card.c2{border-left-color:#D91F2C}.e2e-card.warn{border-left-color:var(--warn)}
+.e2e-card-t{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.e2e-card-n{font-size:1.9rem;font-weight:700;margin:.25rem 0 .15rem;font-variant-numeric:tabular-nums}
+.e2e-card-s{font-size:.8rem;color:var(--muted)}
+.e2e-card-s b.bad,.e2e-table td.bad{color:var(--bad)}
+.e2e-table td.warn{color:var(--warn)}
+.e2e-panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.e2e-panel h3{margin:0 0 .7rem;font-size:1rem}
+.e2e-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.e2e-table th{text-align:right;padding:.45rem .5rem;border-bottom:2px solid var(--border);color:var(--muted);font-weight:600;white-space:nowrap}
+.e2e-table th:first-child,.e2e-table td:first-child{text-align:left}
+.e2e-table td{padding:.4rem .5rem;border-bottom:1px solid var(--border)}
+.e2e-table td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.e2e-table tr.sel td{background:rgba(74,144,194,.12)}
+.e2e-table tfoot td{font-weight:700;border-top:2px solid var(--border);border-bottom:none}
+.e2e-sources{font-size:.75rem;color:var(--muted);line-height:1.55}
+.e2e-panel .table-wrap{overflow-x:auto;max-width:100%}
+.e2e-table td.bad,.e2e-table td.warn{font-weight:700}
