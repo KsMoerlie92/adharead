@@ -171,9 +171,11 @@ Regels:
       } else throw new Error(f.name + ': zonder AI worden alleen digitale PDF\'s en Excel-bestanden gelezen (geen foto\'s).');
       all.files.push(`${f.name}: ${r.lines.length} regel(s)` + (r._rawLines > r.lines.length ? ` (${r._rawLines} samengevoegd)` : ''));
       if (!all.packing_slip_no && r.packing_slip_no) all.packing_slip_no = r.packing_slip_no;
+      if (r.supplier && !all.supplier) { all.supplier = r.supplier; all.files[all.files.length - 1] += ` · leverancier herkend: ${r.supplier}`; }
       all.po_numbers.push(...r.po_numbers);
       all.lines.push(...r.lines);
     }
+    all.lines = PakbonRules.mergeLines(all.lines);
     if (!all.supplier) all.supplier = files.map(f => f.name.replace(/\.[^.]+$/, '')).join(', ');
     return all;
   }
@@ -262,8 +264,19 @@ Regels:
     ['serial_no', 'J'], ['supplier_code', 'I'], ['description', 'E'], ['quantity', 'F'], ['uom', 'G'], ['component', 'H'],
   ];
   const fmtVal = (k, v) => k === 'country_of_origin' ? str(v).toUpperCase().slice(0, 2) : k === 'hs_code' ? digits(v) : v;
+  // Collo volgens leveranciersregel: Delivery ref 1320-110 + pallet 23 → 110-023
+  function colloByRule(ln, row) {
+    if (ln.collo_rule !== 'refPallet' || ln.pallet == null || COL.A == null) return null;
+    const m = str(row.cells[COL.A]).match(/-(\d+)\s*$/);
+    return m ? `${m[1]}-${String(ln.pallet).padStart(3, '0')}` : null;
+  }
   function plannedFills(ln, row) {
     const f = [], diffs = [];
+    const rc = colloByRule(ln, row);
+    if (rc && COL.R != null) {
+      const cur = str(row.cells[COL.R]);
+      if (!cur) f.push(['R', rc]); else if (cur !== rc) diffs.push(`collo volgens regel ${rc} ≠ itemlijst ${cur}`);
+    } else if (ln.collo_rule === 'refPallet' && ln.pallet != null) diffs.push(`pallet ${ln.pallet}: geen Delivery ref (kolom A) om de collo te maken`);
     FIELDS.forEach(([k, L]) => {
       const v = ln[k]; if (v == null || str(v) === '' || COL[L] == null) return;
       const cur = row.cells[COL[L]];
@@ -296,6 +309,7 @@ Regels:
       ['A', 'B', 'C', 'K', 'L'].forEach(L => { if (COL[L] != null) cells[COL[L]] = p.cells[COL[L]] ?? ''; });
       if (COL.H != null) cells[COL.H] = p.cells[COL.H] ?? '';           // zelfde Unified ref. → rode + maakt een L-Part eronder
       FIELDS.forEach(([k, L]) => { if (ln[k] != null && str(ln[k]) !== '' && COL[L] != null) cells[COL[L]] = fmtVal(k, ln[k]); });
+      const rc = colloByRule(ln, { cells }); if (rc && COL.R != null) cells[COL.R] = rc;
       // opmerking alleen in een bestaande opmerkingenkolom (niet in een kolom zonder kop)
       if (COL.AG != null && typeof _valHeaders !== 'undefined' && String(_valHeaders[COL.AG] ?? '').trim()) cells[COL.AG] = `Pakbon ${R.slipNo || ''} — extra item bij regel ${parent + 1}${str(p.cells[COL.D]) ? ' (' + str(p.cells[COL.D]) + ')' : ''}`.replace('  ', ' ');
       // dit wordt een L-Part onder de regel waar het bij hoort: geen eigen item
@@ -447,7 +461,7 @@ Regels:
       <table><thead><tr><th>#</th><th>Pakbonregel</th><th>Koppeling in de itemlijst</th><th>Wordt aangevuld</th></tr></thead><tbody>` +
       R.lines.map((ln, li) => {
         const ri = R.matchIdx[li];
-        const desc = `<div>${esc(ln.description || '—')}</div><div class="pb-fill">PO ${esc(ln.po || '?')}${ln.po_line ? ' · pos ' + esc(ln.po_line) + (ln.po_release ? '-' + esc(ln.po_release) : '') : ''} · ${esc(ln.quantity ?? '?')} ${esc(ln.uom || '')}${ln.supplier_code ? ' · ' + esc(ln.supplier_code) : ''}${ln.collo ? ' · collo ' + esc(ln.collo) : ''}</div>`;
+        const desc = `<div>${esc(ln.description || '—')}</div><div class="pb-fill">PO ${esc(ln.po || '?')}${ln.po_line ? ' · pos ' + esc(ln.po_line) + (ln.po_release ? '-' + esc(ln.po_release) : '') : ''} · ${esc(ln.quantity ?? '?')} ${esc(ln.uom || '')}${ln.supplier_code ? ' · ' + esc(ln.supplier_code) : ''}${ln.collo ? ' · collo ' + esc(ln.collo) : ''}${ln.pallet ? ' · pallet ' + esc(ln.pallet) : ''}</div>`;
         if (ri != null) {
           const { f, diffs } = plannedFills(ln, _valRows[ri]);
           return `<tr><td>${li + 1}</td><td>${desc}</td><td><label><input type="checkbox" data-use="${li}" ${R.useMatch[li] ? 'checked' : ''}> <span class="ok">✓</span> regel ${esc(rowLabel(ri))}</label></td>

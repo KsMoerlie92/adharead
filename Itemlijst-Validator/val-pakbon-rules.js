@@ -314,8 +314,35 @@
     return finish({ items: out, docText, fileName, colloOnly: !out.some(i => i.collo) ? colloTables : null });
   }
 
+  // ── Leveranciersregels ──────────────────────────────────────────────────
+  // Per leverancier: hoe herkennen we hem en welke afwijkende regels gelden.
+  // colloRule 'refPallet': collo = volgnummer uit Delivery ref (1320-110 → 110)
+  //   + palletnummer van de pakbon met 3 cijfers (pallet 23 → 110-023).
+  const PROFILES = [
+    { id: 'alphatron', name: 'Alphatron Marine', detect: /alphatron|delivery package list|\bNL1J\d{6}\b/i, colloRule: 'refPallet' },
+    { id: 'hh', name: 'Heinen & Hopman', detect: /heinen\s*&\s*hopman|\bHH CODE\b/i },
+    { id: 'eriks', name: 'ERIKS', detect: /\beriks\b/i },
+    { id: 'tri', name: 'TRI', detect: /\bTRIO\d{3,}|\bTRI\.\d{4,}/i },
+    { id: 'jci', name: 'Johnson Controls (HVAC)', detect: /johnson controls|jci (number|no)/i },
+  ];
+  const detectProfile = (docText, fileName) => PROFILES.find(p => p.detect.test(docText) || p.detect.test(fileName || '')) || null;
+
+  // Regels uit meerdere bestanden van dezelfde levering samenvoegen (bv. Alphatron Excel + PDF)
+  function mergeLines(lines) {
+    const agg = new Map(), merged = [];
+    lines.forEach(o => {
+      const k = [o.po, o.po_line, o.po_release, o.supplier_code, o.component, o.description, o.collo, o.serial_no].map(v => N(v)).join('|');
+      const e = agg.get(k);
+      if (!e) { agg.set(k, o); merged.push(o); return; }
+      if (o._file === e._file) { if (o.quantity != null) e.quantity = (e.quantity || 0) + o.quantity; }
+      Object.keys(o).forEach(f => { if ((e[f] == null || e[f] === '') && o[f] != null) e[f] = o[f]; });
+    });
+    return merged;
+  }
+
   // ── Afronden: documentgegevens en schoonmaken ───────────────────────────
   function finish({ items, docText, fileName, colloOnly }) {
+    const prof = detectProfile(docText, fileName);
     const g = {};
     const slip = docText.match(/(?:pakbonnummer|pakbon ?nr|packing ?list ?(?:no|nr|number)?|delivery note ?(?:no)?|lieferschein(?:nr)?|shipment no\.?)\s*[:.]?\s*([A-Z0-9\-\/.]*\d[A-Z0-9\-\/.]{2,})/i);
     g.packing_slip_no = slip ? slip[1] : null;
@@ -326,23 +353,21 @@
       if (!it.collo && it.pallet) it.collo = it.pallet;
       const o = {};
       ['po', 'po_line', 'po_release', 'supplier_code', 'description', 'quantity', 'uom', 'collo', 'package_type', 'length_cm', 'width_cm', 'height_cm',
-       'gross_kg', 'net_kg', 'hs_code', 'country_of_origin', 'serial_no', 'component', 'remark'].forEach(k => { o[k] = it[k] == null || it[k] === '' ? null : it[k]; });
+       'gross_kg', 'net_kg', 'hs_code', 'country_of_origin', 'serial_no', 'component', 'remark', 'pallet'].forEach(k => { o[k] = it[k] == null || it[k] === '' ? null : it[k]; });
+      if (prof && prof.colloRule === 'refPallet') {        // eigen collo/boxnummer van de leverancier niet gebruiken
+        o.collo = null; o.collo_rule = 'refPallet';
+        if (o.pallet != null) o.pallet = String(o.pallet).replace(/\D/g, '') || null;
+      }
+      o._file = fileName;
       if (!o.po && pos.length === 1) o.po = pos[0];
       if (o.description) o.description = S(o.description);
       o._src = it._src;
       return o;
     }).filter(o => o.description || o.supplier_code || o.component);
     // Identieke regels (zelfde PO/regel/artikel/component/omschrijving/collo) samenvoegen en aantallen optellen
-    const agg = new Map(), merged = [];
-    lines.forEach(o => {
-      const k = [o.po, o.po_line, o.po_release, o.supplier_code, o.component, o.description, o.collo, o.serial_no].map(v => N(v)).join('|');
-      const e = agg.get(k);
-      if (!e) { agg.set(k, o); merged.push(o); return; }
-      if (o.quantity != null) e.quantity = (e.quantity || 0) + o.quantity;
-      Object.keys(o).forEach(f => { if (e[f] == null && o[f] != null) e[f] = o[f]; });
-    });
-    return { supplier: null, packing_slip_no: g.packing_slip_no, po_numbers: pos, lines: merged, _file: fileName, _rawLines: lines.length, _colloOnly: colloOnly || null };
+    const merged = mergeLines(lines);
+    return { supplier: prof ? prof.name : null, profile: prof ? prof.id : null, packing_slip_no: g.packing_slip_no, po_numbers: pos, lines: merged, _file: fileName, _rawLines: lines.length, _colloOnly: colloOnly || null };
   }
 
-  root.PakbonRules = { parsePdf, parseSheets, headField, num };
+  root.PakbonRules = { parsePdf, parseSheets, headField, num, mergeLines, PROFILES };
 })(typeof window !== 'undefined' ? window : globalThis);
