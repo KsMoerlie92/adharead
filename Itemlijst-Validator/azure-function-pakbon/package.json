@@ -1,0 +1,10 @@
+{
+  "name": "ihc-pakbon-api",
+  "version": "1.0.0",
+  "description": "POST /api/pakbon — pakbon uitlezen met Azure OpenAI via managed identity (productieroute voor de Itemlijst Validator)",
+  "main": "src/functions/*.js",
+  "dependencies": {
+    "@azure/functions": "^4.5.0",
+    "@azure/identity": "^4.4.1"
+  }
+}

@@ -1500,7 +1500,7 @@ function renderValidationTable(usdPrice, usdRate) {
     const lpCell = row._lpartQueued
       ? `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn val-lp-done" onclick="valOpenLPart(${ri})" title="Klaargezet als L-Part ${esc(row._lpartQueued)} — klik om nog een L-Part te maken of te koppelen">✓</button></td>`
       : `<td class="val-cell val-lp-cell"><button type="button" class="val-lp-btn" onclick="valOpenLPart(${ri})" title="${noComp ? 'Niet gekoppeld — koppel aan een PO-regel of maak een L-Part aan' : 'L-Part aanmaken onder de ingevulde Unified ref. (of anders koppelen)'}">+</button></td>`;
-    return `<tr class="val-row ${rowCls}">
+    return `<tr class="val-row ${rowCls}${row._pakbonNew != null ? ' val-row-pakbon' : ''}"${row._pakbonNew != null ? ` title="Extra item van pakbon — hoort bij regel ${row._pakbonNew + 1}"` : ''}>
       ${lpCell}
       <td class="val-cell val-cell-num">${ri+1}</td>
       <td class="val-cell" style="text-align:center">${rowStatus}</td>
@@ -1587,6 +1587,27 @@ function exportValidatedItemlijst() {
   // geldbedragen en gewicht (conform de template-instructie), de rest vrij.
   const NUMERIC_COLS  = new Set(['F','P','Q','T','U','V','X','Y']);
   const TWO_DEC_COLS  = new Set(['P','Q','X','Y']);
+
+  // Zijn er regels ingevoegd (bv. extra items van een pakbon)? Dan schuiven alle
+  // regels eronder op: het hele datablok volledig herschrijven, anders blijven
+  // oude celwaarden op de verkeerde rij staan.
+  if (window._valRowsInserted) {
+    const maxC = Math.max(...Object.values(COL), ...(_valRows.map(r => r.cells.length - 1)));
+    const origEnd = XLSX.utils.decode_range(ws['!ref'] || 'A1').e.r;
+    const lastRow = Math.max(origEnd, dataRowStart + _valRows.length - 1);
+    for (let r = dataRowStart; r <= lastRow; r++) {
+      const row = _valRows[r - dataRowStart];
+      for (let c = 0; c <= maxC; c++) {
+        const addr = XLSX.utils.encode_cell({ r, c });
+        const v = row ? row.cells[c] : undefined;
+        if (v === undefined || v === null || v === '') { delete ws[addr]; continue; }
+        ws[addr] = { v, t: typeof v === 'boolean' ? 'b' : typeof v === 'number' ? 'n' : 's' };
+      }
+    }
+    const rg = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    rg.e.r = Math.max(rg.e.r, lastRow); rg.e.c = Math.max(rg.e.c, maxC);
+    ws['!ref'] = XLSX.utils.encode_range(rg);
+  }
 
   // Write back edited/computed values
   _valRows.forEach((row, ri) => {

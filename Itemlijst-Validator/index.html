@@ -45,6 +45,8 @@
         <button class="btn-val" id="btn-val-lparts" onclick="ValLParts.openLPartsPopup()"
           style="background:var(--ihc-red);color:#fff"
           title="Toont alle als 'Nieuw registreren' gemarkeerde regels en genereert de IFS-klembordtekst">➕ Maak L-Parts aan</button>
+        <button class="btn-val" id="btn-val-pakbon" onclick="ValPakbon.open()"
+          title="Lees de pakbon van de leverancier uit met AI en vul de itemlijst aan (lege velden) — extra items kun je toevoegen onder de regel waar ze bij horen">📦 Pakbon uitlezen</button>
         <button class="btn-val btn-val-labels" id="btn-val-labels" disabled onclick="generateMerkenLabels()">🏷️ Genereer label</button>
         <div id="val-consignee-wrap" style="display:flex;align-items:center;gap:.3rem;margin-left:auto">
           <label style="font-family:var(--mono);font-size:.65rem;color:var(--muted);white-space:nowrap">Consignee:</label>
@@ -95,7 +97,7 @@
 <script src="../shared/validatie-log.js"></script>
 <script src="../shared/ifs-lparts-columns.js"></script>
 <script src="../shared/lparts-numbering.js?v=20261204b"></script>
-<script src="validator.js?v=20261204b"></script>
+<script src="validator.js?v=20261221"></script>
 <script>
 // Override setStatus to write to #val-summary (visible) instead of #status-msg (hidden)
 setStatus = function(msg, isError) {
@@ -110,6 +112,7 @@ setStatus = function(msg, isError) {
 <script src="val-crossref.js?v=20261204b"></script>
 <script src="val-manual-match.js?v=20261204b"></script>
 <script src="val-lparts.js?v=20261204b"></script>
+<script src="val-pakbon.js?v=20261221d"></script>
 <script src="val-export-mail.js"></script>
 <script src="val-dgmail.js"></script>
 
