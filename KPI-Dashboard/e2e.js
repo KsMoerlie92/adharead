@@ -45,16 +45,27 @@
       arTotal: 0, arOpen: 0, arLate: 0,
       dwellSum: 0, dwellN: 0, dwellList: [], dwellOdd: 0,
       ships: new Map(),
+      del: {}, delLate: 0, delNoDate: 0, delSrc: '',
     });
+    const mk = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const thisMonth = mk(today);
+    // Planned Delivery Date van een besteld, nog niet ontvangen item in een maand-bak zetten
+    const addDel = (o, v, srcName) => {
+      o.delSrc = srcName;
+      const d = toDate(v);
+      if (!d) { o.delNoDate++; return; }
+      const k = mk(d);
+      if (k < thisMonth) o.delLate++; else o.del[k] = (o.del[k] || 0) + 1;
+    };
 
     // 1. Project Overview: hele schip = 100%
     if (src.po) {
       const H = src.po.headers;
-      const iP = col(H, 'Sub Project ID'), iS = col(H, 'Design Object Release Status'), iPO = col(H, 'PO Order No'), iAR = col(H, 'Actual Receipt Date');
+      const iP = col(H, 'Sub Project ID'), iS = col(H, 'Design Object Release Status'), iPO = col(H, 'PO Order No'), iAR = col(H, 'Actual Receipt Date'), iPD = col(H, 'Planned Delivery Date');
       src.po.rows.forEach(r => {
         const o = get(canon(cell(r, iP))); o.total++;
         const st = String(cell(r, iS)).toLowerCase();
-        if (String(cell(r, iPO)).trim()) { o.besteld++; if (String(cell(r, iAR)).trim()) o.besteldOntvangen++; }
+        if (String(cell(r, iPO)).trim()) { o.besteld++; if (String(cell(r, iAR)).trim()) o.besteldOntvangen++; else if (iPD >= 0) addDel(o, cell(r, iPD), 'po'); }
         else if (st.startsWith('preliminary')) o.prelim++;
         else o.teBestellen++;
       });
@@ -65,6 +76,7 @@
       src.exp.rows.forEach(r => {
         const o = get(canon(cell(r, iP))); o.expOpen++;
         const d = toDate(cell(r, iD)); if (d && d < today) o.expLate++;
+        if (o.delSrc !== 'po') addDel(o, cell(r, iD), 'exp');   // alleen als de overview van dit project er niet is
       });
     }
     // 3. Additionele requirements: nog niet ontvangen = documenten binnen te halen
@@ -118,7 +130,9 @@
   function sumOf(list) {
     const t = { p: 'Alle projecten', total: 0, besteld: 0, teBestellen: 0, prelim: 0, besteldOntvangen: 0, expOpen: 0, expLate: 0,
       arTotal: 0, arOpen: 0, arLate: 0, dwellSum: 0, dwellN: 0, dwellList: [], dwellOdd: 0, shipTotal: 0, shipNoInfo: 0 };
-    list.forEach(o => { Object.keys(t).forEach(k => { if (typeof t[k] === 'number') t[k] += o[k] || 0; }); t.dwellList.push(...o.dwellList); });
+    t.del = {}; t.delLate = 0; t.delNoDate = 0; t.delSrcs = new Set();
+    list.forEach(o => { Object.keys(t).forEach(k => { if (typeof t[k] === 'number') t[k] += o[k] || 0; }); t.dwellList.push(...o.dwellList);
+      Object.entries(o.del || {}).forEach(([k, n]) => { t.del[k] = (t.del[k] || 0) + n; }); if (o.delSrc) t.delSrcs.add(o.delSrc); });
     t.dwellAvg = t.dwellN ? t.dwellSum / t.dwellN : null;
     const l = t.dwellList.sort((a, b) => a - b); t.dwellMed = l.length ? l[Math.floor(l.length / 2)] : null;
     return t;
@@ -203,6 +217,9 @@
       });
     }
 
+    // Grafiek: wanneer komt het bestelde binnen (per maand Planned Delivery Date)
+    drawDelivery(o);
+
     // Bronnen en stand
     const fmt = m => m && m.uploaded ? new Date(m.uploaded).toLocaleDateString('nl-NL') : '—';
     const poProj = src.po && src.po.meta && src.po.meta.projects ? Object.entries(src.po.meta.projects).map(([p, m]) => `${esc(p)} ${fmt(m)}`).join(', ') : '';
@@ -212,6 +229,37 @@
       `<b>Definities</b>: besteld = er is een PO (PO Order No); te bestellen = vrijgegeven zonder PO; preliminary = nog niet vrijgegeven door engineering. ` +
       `Open documenten = additionele requirements zonder Date Received. Dagen bij AFS = ETA (AFS → bestemming) min ontvangstdatum bij AFS, per collo. ` +
       `Shipment zonder ETD/ETA = shipmentnummer in de moederlijst waarbij op geen enkele regel een geldige ETD of ETA staat.`;
+  }
+
+  let delChart = null;
+  const MND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  function drawDelivery(o) {
+    const months = Object.keys(o.del || {}).sort();
+    const labels = [], vals = [], colors = [];
+    if (o.delLate) { labels.push('te laat'); vals.push(o.delLate); colors.push('#D91F2C'); }
+    months.forEach(k => { const [y, m] = k.split('-'); labels.push(`${MND[+m - 1]} '${y.slice(2)}`); vals.push(o.del[k]); colors.push('#4A90C2'); });
+    const total = vals.reduce((a, b) => a + b, 0);
+    const srcs = o.delSrcs ? [...o.delSrcs] : [o.delSrc].filter(Boolean);
+    const srcTxt = srcs.length === 2 ? 'Project Overview en expeditinglijst' : srcs[0] === 'po' ? 'Project Overview' : 'expeditinglijst (open PO-regels)';
+    $('e2eDelSub').innerHTML = total || o.delNoDate
+      ? `Bestelde items per maand van de Planned Delivery Date. ${nl(total)} items nog niet ontvangen` +
+        (o.delLate ? ` · <b class="bad">${nl(o.delLate)}</b> met een leverdatum vóór deze maand (te laat)` : '') +
+        (o.delNoDate ? ` · ${nl(o.delNoDate)} zonder datum` : '') + ` · bron: ${srcTxt}.`
+      : 'Bestelde items per maand van de Planned Delivery Date. Geen open bestelde items voor deze selectie.';
+    if (!window.Chart) return;
+    const css = getComputedStyle(document.documentElement);
+    const txt = css.getPropertyValue('--text').trim() || '#e8edf5', grid = css.getPropertyValue('--border').trim() || '#1e3a6e';
+    if (delChart) delChart.destroy();
+    delChart = new Chart($('e2eDelChart'), {
+      type: 'bar',
+      data: { labels, datasets: [{ label: 'Bestelde items', data: vals, backgroundColor: colors, borderRadius: 3, maxBarThickness: 48 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { x: { ticks: { color: txt }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: txt, precision: 0 }, grid: { color: grid } } },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: c => `${nl(c.raw)} items` + (c.label === 'te laat' ? ' met verstreken leverdatum' : '') } } },
+      },
+    });
   }
 
   async function init() {
