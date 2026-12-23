@@ -194,7 +194,7 @@
     $('e2eChartWrap').style.display = withPO.length ? '' : 'none';
     $('e2eChartEmpty').style.display = withPO.length ? 'none' : '';
     // Alleen de hoofdprojecten (shared/project-relations.js) in de grafiek
-    const MAIN = new Set((window.PROJECT_RELATIONS || []).map(x => canon(x.parent)));
+    const MAIN = new Set([...(window.PROJECT_RELATIONS || []).map(x => canon(x.parent)), 'YN1318']);   // + YN1318 (moederlijstproject)
     const chartRows = MAIN.size ? withPO.filter(x => MAIN.has(canon(x.p))) : withPO;
     if (window.Chart && chartRows.length) {
       const css = getComputedStyle(document.documentElement);
