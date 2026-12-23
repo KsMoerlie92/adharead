@@ -193,23 +193,27 @@
     const withPO = list.filter(x => x.total);
     $('e2eChartWrap').style.display = withPO.length ? '' : 'none';
     $('e2eChartEmpty').style.display = withPO.length ? 'none' : '';
-    if (window.Chart && withPO.length) {
+    // Alleen de hoofdprojecten (shared/project-relations.js) in de grafiek
+    const MAIN = new Set((window.PROJECT_RELATIONS || []).map(x => canon(x.parent)));
+    const chartRows = MAIN.size ? withPO.filter(x => MAIN.has(canon(x.p))) : withPO;
+    if (window.Chart && chartRows.length) {
       const css = getComputedStyle(document.documentElement);
       const txt = css.getPropertyValue('--text').trim() || '#e8edf5', grid = css.getPropertyValue('--border').trim() || '#1e3a6e';
       const data = {
-        labels: withPO.map(x => x.p),
+        labels: chartRows.map(x => x.p),
         datasets: [
-          { label: 'Besteld', data: withPO.map(x => pct(x.besteld, x.total)), backgroundColor: '#4A90C2', raw: withPO.map(x => x.besteld) },
-          { label: 'Te bestellen', data: withPO.map(x => pct(x.teBestellen, x.total)), backgroundColor: '#E8B923', raw: withPO.map(x => x.teBestellen) },
-          { label: 'Preliminary', data: withPO.map(x => pct(x.prelim, x.total)), backgroundColor: '#D91F2C', raw: withPO.map(x => x.prelim) },
+          { label: 'Besteld', data: chartRows.map(x => pct(x.besteld, x.total)), backgroundColor: '#4A90C2', raw: chartRows.map(x => x.besteld) },
+          { label: 'Te bestellen', data: chartRows.map(x => pct(x.teBestellen, x.total)), backgroundColor: '#E8B923', raw: chartRows.map(x => x.teBestellen) },
+          { label: 'Preliminary', data: chartRows.map(x => pct(x.prelim, x.total)), backgroundColor: '#D91F2C', raw: chartRows.map(x => x.prelim) },
         ],
       };
       if (chart) chart.destroy();
-      $('e2eChart').parentNode.style.height = Math.max(120, 46 * withPO.length + 60) + 'px';
+      $('e2eChart').parentNode.style.height = Math.max(110, 24 * chartRows.length + 56) + 'px';
       chart = new Chart($('e2eChart'), {
         type: 'bar', data,
         options: {
           indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          datasets: { bar: { maxBarThickness: 16 } },
           scales: { x: { stacked: true, max: 100, ticks: { color: txt, callback: v => v + '%' }, grid: { color: grid } }, y: { stacked: true, ticks: { color: txt }, grid: { display: false } } },
           plugins: { legend: { labels: { color: txt } },
             tooltip: { callbacks: { label: c => `${c.dataset.label}: ${nl(c.raw, 1)}% (${nl(c.dataset.raw[c.dataIndex])} items)` } } },
@@ -220,7 +224,7 @@
     // Grafiek: wanneer komt het bestelde binnen (per maand Planned Delivery Date)
     drawDelivery(o);
 
-    // Bronnen en stand
+    /* Bronnen en definities: op verzoek niet meer getoond
     const fmt = m => m && m.uploaded ? new Date(m.uploaded).toLocaleDateString('nl-NL') : '—';
     const poProj = src.po && src.po.meta && src.po.meta.projects ? Object.entries(src.po.meta.projects).map(([p, m]) => `${esc(p)} ${fmt(m)}`).join(', ') : '';
     $('e2eSources').innerHTML =
@@ -229,6 +233,7 @@
       `<b>Definities</b>: besteld = er is een PO (PO Order No); te bestellen = vrijgegeven zonder PO; preliminary = nog niet vrijgegeven door engineering. ` +
       `Open documenten = additionele requirements zonder Date Received. Dagen bij AFS = ETA (AFS → bestemming) min ontvangstdatum bij AFS, per collo. ` +
       `Shipment zonder ETD/ETA = shipmentnummer in de moederlijst waarbij op geen enkele regel een geldige ETD of ETA staat.`;
+    */
   }
 
   let delChart = null;
