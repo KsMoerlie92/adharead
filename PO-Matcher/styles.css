@@ -1043,3 +1043,5 @@ td.hs-unknown { background: rgba(255,255,255,.03) !important; }
 .ob-btn.ob-icon { font-size: .9rem; line-height: 1; padding: .1rem .3rem; }
 /* Kolomkop boven de OB-knoppen */
 .ob-th { width: 72px; text-align: center; font-family: var(--mono); font-size: .58rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+
+.line-only{margin-left:.35rem;font-size:.8em;color:#E8B923;cursor:help}

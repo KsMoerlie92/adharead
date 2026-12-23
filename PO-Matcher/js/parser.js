@@ -17,7 +17,6 @@ function expandRange(startCode, endCode) {
 
   // Splits op LAATSTE koppelteken (zodat "10-1" correct werkt)
   const ld1 = startCode.lastIndexOf('-');
-  if (ld1 < 0) return [];
   const p1 = startCode.slice(0, ld1);
   const s1 = parseInt(startCode.slice(ld1 + 1), 10);
 
@@ -32,6 +31,12 @@ function expandRange(startCode, endCode) {
   }
 
   const result = [];
+  // Reeks van regelnummers zonder release ("-1÷-4" → 1, 2, 3, 4); release volgt uit de expeditinglijst
+  if (ld1 < 0) {
+    const a = parseInt(startCode, 10), b = parseInt(endCode, 10);
+    if (/^\d{1,4}$/.test(startCode) && /^\d{1,4}$/.test(endCode) && b >= a && b - a < 200) for (let i = a; i <= b; i++) result.push(String(i));
+    return result;
+  }
   if (p1 === p2 && !isNaN(s1) && !isNaN(s2) && s2 >= s1) {
     for (let i = s1; i <= s2; i++) result.push(p1 + '-' + i);
   }
@@ -84,7 +89,7 @@ function parseItemCodes(rawValue) {
       const start = t.slice(0, tmIdx).trim();
       const end   = t.slice(tmIdx + 3).trim();
       const exp = expandRange(start, end);
-      exp.forEach(v => { output.push(v); lastPrefix = v.slice(0, v.lastIndexOf('-')); });
+      exp.forEach(v => { output.push(v); if (v.includes('-')) lastPrefix = v.slice(0, v.lastIndexOf('-')); });
       i++; continue;
     }
 
@@ -101,7 +106,7 @@ function parseItemCodes(rawValue) {
       }
       if (startCode && endCode) {
         const exp = expandRange(startCode, endCode);
-        exp.forEach(v => { output.push(v); lastPrefix = v.slice(0, v.lastIndexOf('-')); });
+        exp.forEach(v => { output.push(v); if (v.includes('-')) lastPrefix = v.slice(0, v.lastIndexOf('-')); });
       }
       i = j + 1; continue;
     }
@@ -141,6 +146,9 @@ function parseItemCodes(rawValue) {
     const bare = t.startsWith('-') ? t.slice(1) : t;
     if (/^\d+$/.test(bare) && lastPrefix) {
       output.push(lastPrefix + '-' + bare);
+    } else if (/^\d{1,4}$/.test(bare)) {
+      // Alleen een regelnummer ("-1", "81"): release wordt bij het koppelen uit de expeditinglijst gehaald
+      output.push(bare);
     }
 
     i++;
@@ -193,7 +201,10 @@ function buildExpandedOutput(moedData) {
 
   for (const row of moedData) {
 
-    const po      = String(row[poCol]   || '').trim();
+    // "PO 3156021828" → 3156021828 (alleen als er precies één PO-nummer in staat)
+    const poRaw   = String(row[poCol]   || '').trim();
+    const poM     = poRaw.match(/\b(?:31|21)\d{8}\b/g);
+    const po      = poM && poM.length === 1 ? poM[0] : poRaw;
     const rawItem = String(row[itemCol] || '').trim();
 
     if (!po || !rawItem) continue;

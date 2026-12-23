@@ -20,14 +20,17 @@ function buildExpColAMap(expData) {
   const colOKey  = headers.find(h => h && ['qty','quantity'].some(n => String(h).trim().toLowerCase() === n))
                 || headers[14];
 
+  const mapLine = new Map(); // "po-regel" → [open releases]  (voor moederlijstregels zonder release)
   for (const row of expData) {
     const val = String(row[colAKey] || '').trim();
     if (val) {
       map.set(val.toLowerCase(), val);
+      const m = val.match(/^(.+-\d+)-\d+$/);
+      if (m) { const k = m[1].toLowerCase(); (mapLine.get(k) || mapLine.set(k, []).get(k)).push(val); }
       mapQty.set(val.toLowerCase(), String(row[colOKey] || '').trim());
     }
   }
-  return { map, mapQty };
+  return { map, mapQty, mapLine };
 }
 
 // ── Kolom-detectie hulpfunctie ─────────────────────────────────────────────
@@ -91,7 +94,21 @@ function _doMatch() {
   //    return_array  = Expediting Kolom A   ← zelfde kolom
   //  )
   //
-  const { map: expColAMap, mapQty: expColOMap } = buildExpColAMap(expData);
+  const { map: expColAMap, mapQty: expColOMap, mapLine: expLineMap } = buildExpColAMap(expData);
+
+  // Moederlijstregel met alleen een regelnummer (bijv. "-7/8/9" of "-1"): koppel aan de eerste open
+  // release van die regel in de expeditinglijst (7 → 7-1). Zijn er meer open releases, dan krijgt de
+  // regel een markering zodat je in IFS de juiste release kiest. Geen open release → ongewijzigd.
+  for (const row of expandedRows) {
+    if (/-/.test(row.item)) continue;
+    const rel = expLineMap.get(row.combined.toLowerCase());
+    if (!rel) continue;
+    const first = rel.slice().sort((x, y) => parseInt(x.split('-').pop(), 10) - parseInt(y.split('-').pop(), 10))[0];
+    row.itemRaw = row.item;
+    row.item = first.slice(row.po.length + 1);
+    row.combined = first;
+    row.lineOpenReleases = rel.length;
+  }
   const expColASize = expColAMap.size;
 
   // ── Stap 3: voer XLOOKUP uit voor elke Expanded Output rij ──
@@ -105,6 +122,8 @@ function _doMatch() {
       po:       row.po,
       item:     row.item,
       combined: row.combined,          // Expanded Output Kolom C = lookup waarde
+      lineOpenReleases: row.lineOpenReleases || 0,   // >0: moederlijst had alleen een regelnummer
+      itemRaw:  row.itemRaw || '',
       colE:        row.colE,        // Moeder Kol E
       colLocation: row.colLocation, // Kol AA — detail panel
       colZ:        row.colZ,        // Kol AB — detail panel

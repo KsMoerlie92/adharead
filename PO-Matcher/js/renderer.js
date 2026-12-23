@@ -158,7 +158,7 @@ function renderTable(rows) {
       <td class="${r.xlookup ? 'match' : 'no-match'}" style="font-weight:700">
         <span class="expand-arrow">▶</span><span class="col-indicator" style="background:${r.xlookup ? '#70AD47' : '#C0392B'};"></span>${
           r.xlookup ? esc(r.xlookup) : esc(r.combined)
-        }${r.xlookup ? `<a class="ifs-arr" href="${esc(ifsArrivalUrl(r))}" onclick="event.stopPropagation()" title="Open in IFS: Register Arrivals voor PO ${esc(r.po)} regel ${esc(r.item)}">🔗</a>` : ''}</td>
+        }${r.lineOpenReleases ? `<span class="line-only" title="In de moederlijst staat alleen regel ${esc(r.itemRaw)} zonder release. Gekoppeld aan de eerste open release${r.lineOpenReleases > 1 ? ` — er staan ${r.lineOpenReleases} releases open, kies in IFS de juiste` : ''}.">${r.lineOpenReleases > 1 ? '⚠' : 'ⓘ'}</span>` : ''}${r.xlookup ? `<a class="ifs-arr" href="${esc(ifsArrivalUrl(r))}" onclick="event.stopPropagation()" title="Open in IFS: Register Arrivals voor PO ${esc(r.po)} regel ${esc(r.item)}">🔗</a>` : ''}</td>
       <td class="cell-supplier" title="${esc(r.colSupplier || '')}">${esc(_capStr(r.colSupplier || '—', 18))}</td>
       <td class="cell-qty">${
         r.colF || r.expColO
