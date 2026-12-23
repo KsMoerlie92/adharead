@@ -1045,3 +1045,13 @@ td.hs-unknown { background: rgba(255,255,255,.03) !important; }
 .ob-th { width: 72px; text-align: center; font-family: var(--mono); font-size: .58rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
 
 .line-only{margin-left:.35rem;font-size:.8em;color:#E8B923;cursor:help}
+.detail-value.multi{color:#E8B923;font-style:italic}
+.multi-badge{display:inline-block;background:#E8B923;color:#0A1628;border-radius:8px;padding:0 6px;font-size:.75em;font-weight:700;margin-right:4px}
+.detail-multi{padding:.4rem .8rem .8rem}
+.detail-multi-title{font-weight:700;font-size:.85em;margin:.2rem 0 .4rem;color:#E8B923}
+.detail-multi-table{width:100%;border-collapse:collapse;font-size:.8em}
+.detail-multi-table th,.detail-multi-table td{border-bottom:1px solid rgba(255,255,255,.12);padding:3px 6px;text-align:left;vertical-align:top}
+.detail-multi-table th{opacity:.75;font-weight:600}
+.detail-multi{overflow-x:auto;max-width:100%}
+.detail-multi-table td,.detail-multi-table th{white-space:nowrap}
+.detail-multi-table td:nth-child(2){white-space:normal;min-width:260px}

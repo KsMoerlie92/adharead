@@ -165,11 +165,13 @@ function renderTable(rows) {
           ? (esc(r.colF || '—') + (r.expColO ? ' / ' + esc(r.expColO) : ''))
           : '—'
       }</td>
-      <td class="cell-location" title="${esc(r.colE || '')}">${esc(r.colE || '—')}</td>
+      <td class="cell-location" title="${esc(r.colE || '')}">${r.subRows ? `<span class="multi-badge" title="${r.subRows.length} moederlijstregels samengevoegd — klap uit voor de details">${r.subRows.length}×</span> ` : ''}${esc(r.colE || '—')}</td>
       <td>${badge}</td>`;
 
     // Detail dropdown row
-    const dv = v => (v && v.trim() && v !== '—')
+    const dv = v => v === 'meerdere regels'
+      ? `<span class="detail-value multi">meerdere regels ↓</span>`
+      : (v && v.trim() && v !== '—')
       ? `<span class="detail-value">${esc(v)}</span>`
       : `<span class="detail-value empty">—</span>`;
     const dtRow = document.createElement('tr');
@@ -185,7 +187,10 @@ function renderTable(rows) {
       <div class="detail-field"><span class="detail-label">Logistic inspection</span>${dv(r.colLogisticInsp)}</div>
       <div class="detail-field"><span class="detail-label">Inspection result</span>${dv(r.colInspResult)}</div>
       <div class="detail-field"><span class="detail-label">Shipment</span>${dv(r.colShipment)}</div>
-    </div>`;
+    </div>${r.subRows ? `<div class="detail-multi"><div class="detail-multi-title">Meerdere regels in de moederlijst (${r.subRows.length}) voor ${esc(r.xlookup || r.combined)}</div>
+      <table class="detail-multi-table"><thead><tr><th>Item #</th><th>Omschrijving</th><th>Aantal</th><th>Collo</th><th>MR ID</th><th>Location</th><th>Received</th><th>Shipment</th></tr></thead><tbody>${
+        r.subRows.map(x => `<tr><td>${esc(x.itemRaw || x.item || '')}</td><td>${esc(x.colE || '')}</td><td>${esc(x.colF || '')}</td><td>${esc(x.colCollo || '')}</td><td>${esc(x.colMRID || '')}</td><td>${esc(x.colLocation || '')}</td><td>${esc(x.colZ || '')}</td><td>${esc(x.colShipment || '')}</td></tr>`).join('')
+      }</tbody></table></div>` : ''}`;
     dtRow.appendChild(dtCell);
     frag.appendChild(tr);
     frag.appendChild(dtRow);

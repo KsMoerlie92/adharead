@@ -150,6 +150,26 @@ function _doMatch() {
     });
   }
 
+  // Dubbele regels (zelfde PO-regel-release, bijv. meerdere collo's met "-112/-113/-114") samenvoegen
+  // tot één regel. De losse moederlijstregels staan in r.subRows en worden in de uitklap getoond.
+  const MULTI = 'meerdere regels';
+  const MERGE_FIELDS = ['colE', 'colF', 'colLocation', 'colZ', 'colSupplier', 'colMaterial', 'colCollo', 'colPackaging',
+    'colLength', 'colWidth', 'colHeight', 'colVolume', 'colGrossWeight', 'colNettWeight', 'colMRID', 'colChecked',
+    'colLogisticInsp', 'colInspResult', 'colShipment', 'colAL', 'itemRaw'];
+  const groups = new Map();
+  results.forEach(r => { const k = (r.xlookup || r.combined).toLowerCase(); (groups.get(k) || groups.set(k, []).get(k)).push(r); });
+  const merged = [];
+  groups.forEach(list => {
+    if (list.length === 1) { merged.push(list[0]); return; }
+    const m = { ...list[0], subRows: list.map(x => ({ ...x })), multiFields: [] };
+    MERGE_FIELDS.forEach(f => {
+      const vals = new Set(list.map(x => String(x[f] ?? '').trim()));
+      if (vals.size > 1) { m[f] = MULTI; m.multiFields.push(f); }
+    });
+    merged.push(m);
+  });
+  results.length = 0; results.push(...merged);
+
   allRows = results;
 
   updateStats(results, expColASize);

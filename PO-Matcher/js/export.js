@@ -1,6 +1,8 @@
 // ── Excel export: exportExcel() ────────────────────────────────────────────
 function exportExcel() {
   if (!allRows.length) return;
+  // Samengevoegde regels weer uitklappen: in Excel staat elke moederlijstregel apart
+  const flat = allRows.flatMap(r => r.subRows ? r.subRows.map(x => ({ ...x, xlookup: r.xlookup, noMatch: r.noMatch, expColO: r.expColO })) : [r]);
 
   // Sheet 1: volledige match-resultaten
   const wsData = [[
@@ -12,7 +14,7 @@ function exportExcel() {
     'Status'
   ]];
 
-  allRows.forEach((r, i) => {
+  flat.forEach((r, i) => {
     wsData.push([
       i + 1,
       r.xlookup     || '',
@@ -31,7 +33,7 @@ function exportExcel() {
     'Qty (Moeder F / Exp O)',
     'Moeder Kol E',
   ]];
-  allRows
+  flat
     .filter(r => !r.noMatch)
     .forEach((r, i) => {
       matchData.push([i + 1, r.xlookup || '', r.colSupplier || '', (r.colF ? r.colF + (r.expColO ? ' / ' + r.expColO : '') : ''), r.colE || '']);
