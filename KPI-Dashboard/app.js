@@ -51,8 +51,9 @@ function warnIfStale() {
 }
 
 function init() {
-  document.getElementById('appTitle').textContent = CONFIG.meta.title;
-  document.getElementById('appSubtitle').textContent = CONFIG.meta.subtitle;
+  const at = document.getElementById('appTitle'), as = document.getElementById('appSubtitle');
+  if (at) at.textContent = CONFIG.meta.title;
+  if (as) as.textContent = CONFIG.meta.subtitle;
   const ms = document.getElementById('milestones');
   if (ms) {
     ms.innerHTML = '';
