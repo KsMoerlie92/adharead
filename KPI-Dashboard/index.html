@@ -8,7 +8,7 @@
   <link rel="icon" href="../shared/logo.png" />
   <title>Expediting KPI – Dashboard</title>
   <link rel="stylesheet" href="../shared/nav.css" />
-  <link rel="stylesheet" href="styles.css?v=20261228g" />
+  <link rel="stylesheet" href="styles.css?v=20261228h" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="../shared/expediting-core.js"></script>
@@ -62,8 +62,8 @@
     <div class="dz-grid g3">
       <section class="dz-p"><h3>Te late open regels per leverancier <small>Pareto</small></h3><p class="dz-s" id="parSub"></p>
         <div class="dz-c" style="height:250px"><canvas id="cPareto"></canvas></div></section>
-      <section class="dz-p"><h3>Hele schip = 100% <small>bestelstatus per hoofdproject · klik = filter</small></h3>
-        <div class="dz-c" style="height:220px"><canvas id="cStatus"></canvas></div></section>
+      <section class="dz-p"><h3>Hele schip besteld <small>per hoofdproject · klik = filter voor het hele dashboard</small></h3>
+        <div class="gauge-grid" id="gStatus"></div></section>
       <section class="dz-p"><h3>OTD per project × kwartaal</h3><p class="dz-s" id="heatSub"></p>
         <div class="table-wrap"><table class="heat" id="heat"></table></div></section>
     </div>
@@ -196,7 +196,7 @@
 
   <script src="app.js?v=20261228d"></script>
   <script src="../shared/project-relations.js"></script>
-<script src="e2e.js?v=20261228i"></script>
+<script src="e2e.js?v=20261228j"></script>
   <script src="../shared/shared.js"></script>
 
 </body>

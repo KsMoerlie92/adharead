@@ -432,25 +432,16 @@
     });
   }
 
-  // Bestelstatus per hoofdproject (hele schip = 100%)
+  // Bestelstatus per hoofdproject als meters — klik zet het projectfilter (en daarmee de meter bovenaan)
   function renderStatus() {
-    const { txt, grid } = css();
     const by = {}; F.po.forEach(f => { if (f.m === 'Overig' || !passNoProj(f)) return; const o = by[f.m] || (by[f.m] = { n: 0, b: 0, t: 0, p: 0 }); o.n++; o[f.st]++; });
     const ps = MAINS.filter(p => by[p]);
-    $('cStatus').parentNode.style.height = Math.max(120, 21 * ps.length + 48) + 'px';
-    const fade = (c, p) => FILTER.main && p !== FILTER.main ? c + '55' : c;
-    mkChart('cStatus', {
-      type: 'bar',
-      data: { labels: ps, datasets: [
-        { label: 'Besteld', data: ps.map(p => pct(by[p].b, by[p].n)), raw: ps.map(p => by[p].b), backgroundColor: ps.map(p => fade(C.blue, p)) },
-        { label: 'Te bestellen', data: ps.map(p => pct(by[p].t, by[p].n)), raw: ps.map(p => by[p].t), backgroundColor: ps.map(p => fade(C.gold, p)) },
-        { label: 'Preliminary', data: ps.map(p => pct(by[p].p, by[p].n)), raw: ps.map(p => by[p].p), backgroundColor: ps.map(p => fade(C.red, p)) } ] },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, datasets: { bar: { maxBarThickness: 14 } },
-        onClick: (e, el) => { if (el && el.length) setFilter('main', ps[el[0].index]); },
-        onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
-        scales: { x: { stacked: true, max: 100, ticks: { color: txt, font: { size: 10 }, callback: v => v + '%' }, grid: { color: grid } }, y: { stacked: true, ticks: { color: txt, font: { size: 10 } }, grid: { display: false } } },
-        plugins: { legend: { labels: { color: txt, boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${nl(c.raw, 1)}% (${nl(c.dataset.raw[c.dataIndex])} items)` } } } },
-    });
+    $('gStatus').innerHTML = ps.length ? ps.map(p => { const o = by[p], v = pct(o.b, o.n);
+      return `<div class="g-card${FILTER.main === p ? ' sel' : FILTER.main ? ' dim' : ''}" role="button" tabindex="0" title="${esc(p)}: ${nl(o.b)} van ${nl(o.n)} items besteld — klik om te filteren"
+        onclick="E2EFilter('main',${js(p)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();E2EFilter('main',${js(p)})}">
+        <div class="g-name">${esc(p)}</div>${gauge(v)}
+        <div class="g-sub"><span style="color:#E8B923">●</span> ${nl(pct(o.t, o.n), 0)}% te bestellen · <span style="color:#D91F2C">●</span> ${nl(pct(o.p, o.n), 0)}% prelim.</div></div>`; }).join('')
+      : '<p class="muted">Geen Project Overview voor de hoofdprojecten.</p>';
   }
 
   // Heatmap hoofdproject × kwartaal (OTD %)

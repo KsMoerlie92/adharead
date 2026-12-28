@@ -345,3 +345,14 @@ html[data-theme="light"] .mini-t td{border-bottom-color:#e2e8f0}
 .map-sel a{color:var(--kpi-navy)}
 html[data-theme="light"] .mini-t tr.sel td{color:#003366}
 .tile-gauge .g-val{font-size:22px}
+
+/* meters per hoofdproject */
+.gauge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:.4rem}
+.g-card{border:1px solid var(--border);border-radius:8px;padding:.3rem .35rem .35rem;cursor:pointer;text-align:center;transition:opacity .15s}
+.g-card:hover,.g-card:focus-visible{border-color:var(--kpi-navy);outline:none}
+.g-card.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.g-card.dim{opacity:.45}
+.g-name{font-size:.74rem;font-weight:700}
+.g-card .tile-gauge{max-width:120px;margin:0 auto}
+.g-card .tile-gauge .g-val{font-size:26px}
+.g-sub{font-size:.62rem;color:var(--muted);line-height:1.25}
