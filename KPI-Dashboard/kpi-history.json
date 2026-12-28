@@ -10361,5 +10361,411 @@
         }
       }
     }
+  },
+  {
+    "meetmoment": {
+      "label": "2026-12-28",
+      "date": "2026-12-28",
+      "filename": "Bedrijfsbreed Expediten 28-12-2026.xlsx",
+      "rows": 9283,
+      "rowsTotaal": 13662,
+      "uitgesloten": 684,
+      "warnings": [
+        "3695 regel(s) buiten YN/EN-projecten weggelaten (niet onze scheepsprojecten).",
+        "684 regel(s) uitgesloten van de KPI's (Line No én Release No = 1, of Part No begint met X)."
+      ]
+    },
+    "aggregate": {
+      "total": 9283,
+      "kpis": {
+        "urgent_expediting_pct": 35.3,
+        "avg_delay": 102.3,
+        "critical_delay": 46.2,
+        "not_yet_expedited": 73.9,
+        "not_confirmed_pct": 36.6,
+        "stale_admin_pct": 4.8,
+        "schedule_adherence": null,
+        "field_visits": null,
+        "ncr": null,
+        "_counts": {
+          "totaal": 9283,
+          "geleverd": 3,
+          "open": 9280,
+          "expediteerbaar": 5443,
+          "niet_bevestigd": 3392,
+          "admin_open": 445
+        }
+      }
+    },
+    "subprojects": {
+      "EN10000": {
+        "description": "Eng. and Components MCHD 6000 yd3",
+        "total": 647,
+        "kpis": {
+          "urgent_expediting_pct": 42.7,
+          "avg_delay": 143.2,
+          "critical_delay": 34.8,
+          "not_yet_expedited": 73,
+          "not_confirmed_pct": 9,
+          "stale_admin_pct": 4.5,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 647,
+            "geleverd": 0,
+            "open": 647,
+            "expediteerbaar": 560,
+            "niet_bevestigd": 58,
+            "admin_open": 29
+          }
+        }
+      },
+      "EN10002": {
+        "description": "Customized Beagle 8 Mk2",
+        "total": 895,
+        "kpis": {
+          "urgent_expediting_pct": 30.3,
+          "avg_delay": 232,
+          "critical_delay": 30.3,
+          "not_yet_expedited": 84.2,
+          "not_confirmed_pct": 2,
+          "stale_admin_pct": 2.3,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 895,
+            "geleverd": 0,
+            "open": 895,
+            "expediteerbaar": 856,
+            "niet_bevestigd": 18,
+            "admin_open": 21
+          }
+        }
+      },
+      "YN1316": {
+        "description": "Easy Dredge 2700",
+        "total": 14,
+        "kpis": {
+          "urgent_expediting_pct": null,
+          "avg_delay": null,
+          "critical_delay": null,
+          "not_yet_expedited": null,
+          "not_confirmed_pct": 100,
+          "stale_admin_pct": 0,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 14,
+            "geleverd": 0,
+            "open": 14,
+            "expediteerbaar": 0,
+            "niet_bevestigd": 14,
+            "admin_open": 0
+          }
+        }
+      },
+      "YN1317": {
+        "description": "156 - TSHD 31.000 m3, Boskalis",
+        "total": 9,
+        "kpis": {
+          "urgent_expediting_pct": 100,
+          "avg_delay": 1,
+          "critical_delay": 0,
+          "not_yet_expedited": 100,
+          "not_confirmed_pct": 0,
+          "stale_admin_pct": 22.2,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 9,
+            "geleverd": 0,
+            "open": 9,
+            "expediteerbaar": 7,
+            "niet_bevestigd": 0,
+            "admin_open": 2
+          }
+        }
+      },
+      "YN1318": {
+        "description": "156 - TSHD 2.300 m3, De Boer (kopie Lesse)",
+        "total": 59,
+        "kpis": {
+          "urgent_expediting_pct": 92.9,
+          "avg_delay": 475.2,
+          "critical_delay": 11.9,
+          "not_yet_expedited": 100,
+          "not_confirmed_pct": 28.8,
+          "stale_admin_pct": 0,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 59,
+            "geleverd": 0,
+            "open": 59,
+            "expediteerbaar": 42,
+            "niet_bevestigd": 17,
+            "admin_open": 0
+          }
+        }
+      },
+      "YN1319": {
+        "description": "IHC Beagle 8 Mk2",
+        "total": 582,
+        "kpis": {
+          "urgent_expediting_pct": 83.7,
+          "avg_delay": 29.4,
+          "critical_delay": 5.8,
+          "not_yet_expedited": 85.3,
+          "not_confirmed_pct": 10.5,
+          "stale_admin_pct": 15.7,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 582,
+            "geleverd": 1,
+            "open": 581,
+            "expediteerbaar": 429,
+            "niet_bevestigd": 61,
+            "admin_open": 91
+          }
+        }
+      },
+      "YN1320": {
+        "description": "YN1320 - Cable layer Vessel",
+        "total": 1286,
+        "kpis": {
+          "urgent_expediting_pct": 63.7,
+          "avg_delay": 62.2,
+          "critical_delay": 68.8,
+          "not_yet_expedited": 21,
+          "not_confirmed_pct": 42.1,
+          "stale_admin_pct": 10,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 1286,
+            "geleverd": 0,
+            "open": 1286,
+            "expediteerbaar": 615,
+            "niet_bevestigd": 542,
+            "admin_open": 129
+          }
+        }
+      },
+      "YN1321": {
+        "description": "YN1321 - Cable layer Vessel",
+        "total": 3014,
+        "kpis": {
+          "urgent_expediting_pct": 17.4,
+          "avg_delay": 84.9,
+          "critical_delay": 56.9,
+          "not_yet_expedited": 85.2,
+          "not_confirmed_pct": 19.7,
+          "stale_admin_pct": 3.5,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 3014,
+            "geleverd": 0,
+            "open": 3014,
+            "expediteerbaar": 2314,
+            "niet_bevestigd": 595,
+            "admin_open": 105
+          }
+        }
+      },
+      "YN1323": {
+        "description": "Easydredge 2700 XL",
+        "total": 588,
+        "kpis": {
+          "urgent_expediting_pct": 38.6,
+          "avg_delay": 109.8,
+          "critical_delay": 60.7,
+          "not_yet_expedited": 43.2,
+          "not_confirmed_pct": 50,
+          "stale_admin_pct": 1.5,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 588,
+            "geleverd": 0,
+            "open": 588,
+            "expediteerbaar": 285,
+            "niet_bevestigd": 294,
+            "admin_open": 9
+          }
+        }
+      },
+      "YN1324": {
+        "description": "156 - TSHD 9.000 m3, Boskalis 1",
+        "total": 1828,
+        "kpis": {
+          "urgent_expediting_pct": 17.9,
+          "avg_delay": 37.1,
+          "critical_delay": 28.5,
+          "not_yet_expedited": 79.5,
+          "not_confirmed_pct": 90.5,
+          "stale_admin_pct": 1.3,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 1828,
+            "geleverd": 0,
+            "open": 1828,
+            "expediteerbaar": 151,
+            "niet_bevestigd": 1654,
+            "admin_open": 23
+          }
+        }
+      },
+      "YN1325": {
+        "description": "156 - TSHD 9.000 m3, Boskalis 2",
+        "total": 196,
+        "kpis": {
+          "urgent_expediting_pct": 0,
+          "avg_delay": null,
+          "critical_delay": 0,
+          "not_yet_expedited": 100,
+          "not_confirmed_pct": 66.3,
+          "stale_admin_pct": 3.6,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 196,
+            "geleverd": 0,
+            "open": 196,
+            "expediteerbaar": 59,
+            "niet_bevestigd": 130,
+            "admin_open": 7
+          }
+        }
+      },
+      "YN15058": {
+        "description": "Kenmare 1",
+        "total": 1,
+        "kpis": {
+          "urgent_expediting_pct": null,
+          "avg_delay": null,
+          "critical_delay": null,
+          "not_yet_expedited": null,
+          "not_confirmed_pct": 100,
+          "stale_admin_pct": 0,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 1,
+            "geleverd": 0,
+            "open": 1,
+            "expediteerbaar": 0,
+            "niet_bevestigd": 1,
+            "admin_open": 0
+          }
+        }
+      },
+      "YN15059": {
+        "description": "Kenmare 2",
+        "total": 1,
+        "kpis": {
+          "urgent_expediting_pct": null,
+          "avg_delay": null,
+          "critical_delay": null,
+          "not_yet_expedited": null,
+          "not_confirmed_pct": 100,
+          "stale_admin_pct": 0,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 1,
+            "geleverd": 0,
+            "open": 1,
+            "expediteerbaar": 0,
+            "niet_bevestigd": 1,
+            "admin_open": 0
+          }
+        }
+      },
+      "YN15060": {
+        "description": "APC Salt Harvester project",
+        "total": 21,
+        "kpis": {
+          "urgent_expediting_pct": 100,
+          "avg_delay": 64.2,
+          "critical_delay": 33.3,
+          "not_yet_expedited": 100,
+          "not_confirmed_pct": 0,
+          "stale_admin_pct": 14.3,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 21,
+            "geleverd": 0,
+            "open": 21,
+            "expediteerbaar": 18,
+            "niet_bevestigd": 0,
+            "admin_open": 3
+          }
+        }
+      },
+      "YN15061": {
+        "description": "QIT Madagascar E-CSD 5000kVA",
+        "total": 137,
+        "kpis": {
+          "urgent_expediting_pct": 66,
+          "avg_delay": 185.4,
+          "critical_delay": 64.2,
+          "not_yet_expedited": 50.9,
+          "not_confirmed_pct": 2.9,
+          "stale_admin_pct": 19.1,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 137,
+            "geleverd": 1,
+            "open": 136,
+            "expediteerbaar": 106,
+            "niet_bevestigd": 4,
+            "admin_open": 26
+          }
+        }
+      },
+      "YN15062": {
+        "description": "CSD B3525 Quarzwerke",
+        "total": 5,
+        "kpis": {
+          "urgent_expediting_pct": 100,
+          "avg_delay": 11,
+          "critical_delay": 0,
+          "not_yet_expedited": 100,
+          "not_confirmed_pct": 75,
+          "stale_admin_pct": 0,
+          "schedule_adherence": null,
+          "field_visits": null,
+          "ncr": null,
+          "_counts": {
+            "totaal": 5,
+            "geleverd": 1,
+            "open": 4,
+            "expediteerbaar": 1,
+            "niet_bevestigd": 3,
+            "admin_open": 0
+          }
+        }
+      }
+    }
   }
 ]
