@@ -368,7 +368,15 @@ function resetHistory(){
 
 function currentMM(){ const d = document.getElementById('meetmomentSelect').value;
   return HISTORY.find(mm => mm.meetmoment.date === d) || historyDesc()[0] || null; }
-function renderAll(){ const mm = currentMM(); renderBadge(mm); renderCards(mm); renderChart(); renderTable(); }
+// Elk onderdeel apart: een fout in de kaarten of tabel mag de trendgrafiek niet blokkeren
+function renderAll(){
+  const mm = currentMM();
+  [['badge',()=>renderBadge(mm)],['kaarten',()=>renderCards(mm)],['trendgrafiek',renderChart],['tabel',renderTable]].forEach(([n,fn])=>{
+    try{ fn(); }catch(err){ console.error('KPI '+n, err); const note=document.getElementById('chartNote'); if(note) note.textContent='Fout in '+n+': '+err.message+' — probeer "Reset naar origineel" of ververs met Ctrl+F5.'; }
+  });
+}
+// Grafiek opnieuw op maat zodra het tabblad zichtbaar wordt
+document.addEventListener('click', e=>{ const t=e.target.closest && e.target.closest('.kpi-tab[data-tab="kpi"]'); if(t && chart) setTimeout(()=>{ try{ chart.resize(); chart.update('none'); }catch(_){} }, 50); });
 function renderBadge(mm){
   const el = document.getElementById('meetmomentBadge');
   const spid = document.getElementById('subprojectSelect').value;

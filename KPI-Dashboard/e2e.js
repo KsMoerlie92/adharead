@@ -241,8 +241,7 @@
   // ═══════════════════════════════════════════════════════════════════════
   const charts = {};
   const css = () => { const c = getComputedStyle(document.documentElement); return { txt: c.getPropertyValue('--text').trim() || '#e8edf5', grid: c.getPropertyValue('--border').trim() || '#1e3a6e' }; };
-  if (window.Chart) Chart.defaults.animation = { duration: 250 };
-  function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); if (!window.Chart) return null; charts[id] = new Chart($(id), cfg); return charts[id]; }
+  function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); if (!window.Chart) return null; cfg.options = cfg.options || {}; if (cfg.options.animation === undefined) cfg.options.animation = { duration: 250 }; charts[id] = new Chart($(id), cfg); return charts[id]; }
   const C = { blue: '#4A90C2', gold: '#E8B923', red: '#D91F2C', green: '#3FB950', orange: '#F0883E', grey: '#8b98b0' };
   const otdCol = v => v == null ? 'transparent' : v >= 90 ? '#2e7d32' : v >= 80 ? '#689f38' : v >= 70 ? '#b8901a' : v >= 50 ? '#c26a1f' : '#b3261e';
   const fmtD = t => new Date(t).toLocaleDateString('nl-NL');
