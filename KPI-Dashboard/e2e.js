@@ -8,7 +8,7 @@
 //   • related-data.json           (alleen voor buyer / coördinator per PO)
 //   • addreq-list.json            additionele requirements (documenten)
 //   • moederlijst-data.json       AFS: ontvangst, inspectie, shipments, ETD/ETA
-//   • kpi-history.json            momentopname per expeditingupload (trends)
+//   • e2e-history.json            momentopname per expeditingupload (trends)
 //
 // Alles wordt in de browser berekend. Elke grafiek volgt de filters bovenaan;
 // klikken op een leverancier, project of heatmapcel zet dat filter.
@@ -219,22 +219,19 @@
     R.dwellPrev = FILTER.per === 'all' ? null : avg(R.dwell.filter(x => !x.open && x.t >= p0 - len && x.t < p0));
     R.atAfs = R.dwell.filter(x => x.open);
     const ships = new Map();
-    ml.forEach(f => { if (!f.sh) return; const s = ships.get(f.sh) || { etd: false, eta: false, last: 0 }; if (f.etd) s.etd = true; if (f.eta) s.eta = true; s.last = Math.max(s.last, f.rec || 0); ships.set(f.sh, s); });
+    ml.forEach(f => { if (!f.sh) return; const k = f.s + ' · ' + f.sh, s = ships.get(k) || { etd: false, eta: false, last: 0 }; if (f.etd) s.etd = true; if (f.eta) s.eta = true; s.last = Math.max(s.last, f.rec || 0); ships.set(k, s); });
     R.ships = ships; R.shipNoInfo = [...ships.entries()].filter(([, s]) => !s.etd || !s.eta);
     return R;
   }
 
-  // Momentopnames (kpi-history.json) voor de huidige project-selectie
+  // Momentopnames (e2e-history.json) voor de huidige project-selectie
   function histSeries() {
     if (FILTER.sup || FILTER.b || FILTER.tc || !HIST.length) return null;      // momentopnames kennen alleen projecten
     return HIST.map(h => {
-      const t = { d: h.date, o: 0, l: 0, ar: 0, arl: 0 };
-      Object.entries(h.subs || {}).forEach(([s, v]) => {
-        const S = canon(s);
-        if (FILTER.main && mainOf(S) !== FILTER.main) return;
-        if (FILTER.sub && S !== FILTER.sub) return;
-        t.o += v.o || 0; t.l += v.l || 0; t.ar += v.ar || 0; t.arl += v.arl || 0;
-      });
+      const t = { d: h.date, o: 0, l: 0, ar: 0, arl: 0, exp: !!h.subs, ml: !!h.ml, sh: 0, shn: 0, afs: 0 };
+      const ok = s => { const S = canon(s); return (!FILTER.main || mainOf(S) === FILTER.main) && (!FILTER.sub || S === FILTER.sub); };
+      Object.entries(h.subs || {}).forEach(([s, v]) => { if (!ok(s)) return; t.o += v.o || 0; t.l += v.l || 0; t.ar += v.ar || 0; t.arl += v.arl || 0; });
+      Object.entries(h.ml || {}).forEach(([s, v]) => { if (!ok(s)) return; t.sh += v.sh || 0; t.shn += v.shn || 0; t.afs += v.afs || 0; });
       return t;
     }).sort((a, b) => a.d.localeCompare(b.d));
   }
@@ -268,7 +265,10 @@
   }
 
   function renderTiles(R) {
-    const H = histSeries(), prevH = H && H.length > 1 ? H[H.length - 2] : null;
+    const Hall = histSeries();
+    // meetmomenten van de expeditinglijst en van de moederlijst apart: elk vergelijkt met zijn eigen vorige upload
+    const H = Hall ? Hall.filter(h => h.exp) : null, HM = Hall ? Hall.filter(h => h.ml) : null;
+    const prevH = H && H.length > 1 ? H[H.length - 2] : null, prevM = HM && HM.length > 1 ? HM[HM.length - 2] : null;
     const otdM = R.months.map(k => pct(R.byM[k].ok, R.byM[k].n));
     const lateP = pct(R.expLate, R.expOpen);
     const dwM = {}; R.dwell.filter(x => !x.open && x.t >= R.p0 && x.t < R.p1).forEach(x => { const k = mk(x.t); (dwM[k] || (dwM[k] = [])).push(x.d); });
@@ -284,9 +284,10 @@
       tile('📄', 'Open documenten', nl(R.arOpen), prevH ? delta(R.arOpen, prevH.ar, '', false, 0) + vsH : noTrend,
         `<b class="${R.arLate ? 'bad' : ''}">${nl(R.arLate)}</b> over Date Required · van ${nl(R.arTotal)} requirements`, spark(H ? H.map(h => h.ar) : [], C.gold)),
       tile('🏭', 'Gem. dagen bij AFS', R.dwellAvg == null ? '—' : nl(R.dwellAvg, 1), (R.dwellPrev == null ? '<span class="tile-d na">geen eerdere periode</span>' : delta(R.dwellAvg, R.dwellPrev, ' d', false) + ' <small>vs periode ervoor</small>'),
-        `ontvangst → ETA · ${nl(R.dwellN)} collo's · ${nl(R.atAfs.length)} nog bij AFS zonder ETA`, spark(dwSeries, C.orange)),
-      tile('🚢', 'Shipments zonder ETD/ETA', nShip ? nl(pct(nNo, nShip), 1) + '%' : '—', '<span class="tile-d na">actuele stand</span>',
-        nShip ? `${nl(nNo)} van ${nl(nShip)} shipments` : 'geen shipments in de selectie', '', nNo ? 'warn' : ''),
+        `ontvangst → ETA · ${nl(R.dwellN)} collo's · ${nl(R.atAfs.length)} nog bij AFS zonder ETA` + (prevM ? ` (${R.atAfs.length >= prevM.afs ? '+' : ''}${nl(R.atAfs.length - prevM.afs)})` : ''), spark(dwSeries, C.orange)),
+      tile('🚢', 'Shipments zonder ETD/ETA', nShip ? nl(pct(nNo, nShip), 1) + '%' : '—',
+        prevM ? delta(pct(nNo, nShip), pct(prevM.shn, prevM.sh), ' pt', false) + ` <small>vs ${fmtD(new Date(prevM.d).getTime())}</small>` : noTrend,
+        nShip ? `${nl(nNo)} van ${nl(nShip)} shipments` : 'geen shipments in de selectie', spark(HM ? HM.map(h => pct(h.shn, h.sh)) : [], C.gold), nNo ? 'warn' : ''),
       tile('📦', 'Hele schip besteld', R.total ? nl(pct(R.besteld, R.total), 1) + '%' : '—', '<span class="tile-d na">Project Overview</span>',
         R.total ? `<span class="mini-bar" title="besteld / te bestellen / preliminary"><i style="width:${pct(R.besteld, R.total)}%;background:${C.blue}"></i><i style="width:${pct(R.teB, R.total)}%;background:${C.gold}"></i><i style="width:${pct(R.prelim, R.total)}%;background:${C.red}"></i></span>
           ${nl(R.besteld)} besteld · ${nl(R.teB)} te bestellen · ${nl(R.prelim)} preliminary` : 'geen Project Overview in de selectie', ''),
@@ -579,7 +580,7 @@
 
   async function init() {
     buildMains();
-    const [po, exp, rel, ar, ml, hist] = await Promise.all(['project-overview-data.json', 'expediting-data.json', 'related-data.json', 'addreq-list.json', 'moederlijst-data.json', 'kpi-history.json'].map(getJSON));
+    const [po, exp, rel, ar, ml, hist] = await Promise.all(['project-overview-data.json', 'expediting-data.json', 'related-data.json', 'addreq-list.json', 'moederlijst-data.json', 'e2e-history.json'].map(getJSON));
     HIST = (hist && hist.snapshots) || [];
     F = buildFacts({ po, exp, rel, ar, ml });
     const fmt = m => m && m.uploaded ? fmtD(new Date(m.uploaded).getTime()) : '—';
