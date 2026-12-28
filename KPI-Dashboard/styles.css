@@ -308,3 +308,19 @@ td.na{background:var(--na-bg); color:var(--na)}
 .kv b{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .dz-s a,#ptMore a{color:var(--kpi-navy)}
 .heat,.mini-t{min-width:0}
+
+/* ═══ Licht thema: themakaarten en dashboard-details ═══ */
+html[data-theme="light"] .card-theme-avg_delay{background:#FBF3D5}
+html[data-theme="light"] .card-theme-critical_delay{background:#E1ECF7}
+html[data-theme="light"] .card-theme-not_yet_expedited{background:#E2F2E7}
+html[data-theme="light"] .card-theme-not_confirmed_pct{background:#F9E1E4}
+html[data-theme="light"] .card-theme-stale_admin_pct{background:#EAE5F6}
+html[data-theme="light"] .card-theme-validated_lists{background:#F6E9D3}
+html[data-theme="light"] .dz-chip{background:#FFF4CC;color:#7a5a00;border-color:#E8B923}
+html[data-theme="light"] .tile.warn{border-color:#E8B923}
+html[data-theme="light"] .cal-d{background:#e8edf3}
+html[data-theme="light"] .cal-d.sel{outline-color:#003366}
+html[data-theme="light"] .heat td.na{background:#f1f4f8}
+html[data-theme="light"] .heat td.trend{color:#1f2937}
+html[data-theme="light"] .dz-title{color:#003366}
+html[data-theme="light"] .mini-t td{border-bottom-color:#e2e8f0}

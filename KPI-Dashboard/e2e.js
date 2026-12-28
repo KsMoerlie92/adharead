@@ -241,6 +241,9 @@
   // ═══════════════════════════════════════════════════════════════════════
   const charts = {};
   const css = () => { const c = getComputedStyle(document.documentElement); return { txt: c.getPropertyValue('--text').trim() || '#e8edf5', grid: c.getPropertyValue('--border').trim() || '#1e3a6e' }; };
+  const light = () => document.documentElement.getAttribute('data-theme') === 'light';
+  const FG = () => light() ? '#1f2937' : '#e8edf5';          // hulplijnen (CL, cumulatief) op elk thema zichtbaar
+  const CLC = () => light() ? '#475569' : '#c9d3e3';
   function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); if (!window.Chart) return null; cfg.options = cfg.options || {}; if (cfg.options.animation === undefined) cfg.options.animation = { duration: 250 }; charts[id] = new Chart($(id), cfg); return charts[id]; }
   const C = { blue: '#4A90C2', gold: '#E8B923', red: '#D91F2C', green: '#3FB950', orange: '#F0883E', grey: '#8b98b0' };
   const otdCol = v => v == null ? 'transparent' : v >= 90 ? '#2e7d32' : v >= 80 ? '#689f38' : v >= 70 ? '#b8901a' : v >= 50 ? '#c26a1f' : '#b3261e';
@@ -327,10 +330,10 @@
       plugins: { legend: { display: false }, tooltip: { filter: c => c.datasetIndex === 0, callbacks: { label: c => `${nl(c.raw, 1)} dagen` } } } });
     mkChart('cXbar', { type: 'line', data: { labels: ks.map(mLabel), datasets: [
       { data: X, borderColor: C.blue, pointBackgroundColor: X.map(x => x > ucl || x < lcl ? C.red : C.blue), pointRadius: 3, tension: 0, fill: false },
-      line(cl, '#c9d3e3', [3, 3]), line(ucl, C.red, [6, 3]), line(lcl, C.green, [6, 3]) ] }, options: opt() });
+      line(cl, CLC(), [3, 3]), line(ucl, C.red, [6, 3]), line(lcl, light() ? '#2e7d32' : C.green, [6, 3]) ] }, options: opt() });
     mkChart('cMr', { type: 'line', data: { labels: ks.map(mLabel), datasets: [
-      { data: MR, borderColor: C.gold, pointBackgroundColor: C.gold, pointRadius: 2.2, fill: false, spanGaps: true },
-      line(mrBar, '#c9d3e3', [3, 3]), line(mrUcl, C.red, [6, 3]) ] }, options: opt({ min: 0 }) });
+      { data: MR, borderColor: light() ? '#B07D00' : C.gold, pointBackgroundColor: light() ? '#B07D00' : C.gold, pointRadius: 2.2, fill: false, spanGaps: true },
+      line(mrBar, CLC(), [3, 3]), line(mrUcl, C.red, [6, 3]) ] }, options: opt({ min: 0 }) });
   }
 
   // Leveringskalender: 6 maanden terug t/m 5 maanden vooruit
@@ -382,7 +385,7 @@
     mkChart('cPareto', {
       data: { labels: top.map(x => x[0] === '__rest' ? `Overige ${arr.length - 12}` : (SUPNAME[x[0]] || x[0] || '—')), datasets: [
         { type: 'bar', data: top.map(x => x[1]), backgroundColor: top.map(x => x[0] === FILTER.sup ? C.gold : x[0] === '__rest' ? C.grey : C.blue), yAxisID: 'y', order: 2 },
-        { type: 'line', data: cumP, borderColor: '#e8edf5', pointBackgroundColor: '#e8edf5', pointRadius: 2.2, borderWidth: 1.5, yAxisID: 'y1', order: 1 } ] },
+        { type: 'line', data: cumP, borderColor: FG(), pointBackgroundColor: FG(), pointRadius: 2.2, borderWidth: 1.5, yAxisID: 'y1', order: 1 } ] },
       options: { responsive: true, maintainAspectRatio: false,
         onClick: (e, el) => { const i = el && el.length ? el[0].index : -1; if (i >= 0 && top[i][0] !== '__rest') setFilter('sup', top[i][0]); },
         onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
@@ -593,6 +596,10 @@
     syncSelects();
     render();
   }
+
+  // Bij wisselen van licht/donker alle grafieken opnieuw tekenen
+  new MutationObserver(() => { if (F && !$('e2eView').hidden) render(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // ── Tabbladen KPI's / E2E ───────────────────────────────────────────────
   let started = false;

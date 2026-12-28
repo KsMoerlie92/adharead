@@ -4,7 +4,12 @@
 
 let CONFIG = null, HISTORY = null, BASE_HISTORY = null, SUBPROJECTS = null, chart = null;
 const LS_KEY = 'kpiHistoryOverride';
-const PALETTE = ['#003366','#E8B923','#4A90C2','#2e7d32','#C62828','#7B4FA0','#F9A825'];
+// Lijnkleuren per thema: op donker lichte tinten, op licht donkere tinten — zo blijft elke lijn zichtbaar
+const PALETTE_DARK  = ['#7FB3E8','#E8B923','#5EC4C4','#4ADE80','#F87171','#B794F4','#F6AD55','#F472B6','#A3E635','#E2E8F0'];
+const PALETTE_LIGHT = ['#003366','#B07D00','#1F77B4','#2E7D32','#C62828','#6B3FA0','#D9480F','#BE185D','#4D7C0F','#334155'];
+const isLightTheme = () => document.documentElement.getAttribute('data-theme') === 'light';
+const PALETTE = new Proxy([], { get:(t,k)=>{ const p = isLightTheme() ? PALETTE_LIGHT : PALETTE_DARK; return k==='length' ? p.length : p[k]; } });
+const themeVar = (n, f) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || f;
 
 document.addEventListener('DOMContentLoaded', async () => {
   try {
@@ -375,6 +380,9 @@ function renderAll(){
     try{ fn(); }catch(err){ console.error('KPI '+n, err); const note=document.getElementById('chartNote'); if(note) note.textContent='Fout in '+n+': '+err.message+' — probeer "Reset naar origineel" of ververs met Ctrl+F5.'; }
   });
 }
+// Bij wisselen van licht/donker de grafiek opnieuw tekenen in de juiste kleuren
+new MutationObserver(() => { if (CONFIG && HISTORY) { try { renderChart(); } catch (e) {} } })
+  .observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
 // Grafiek opnieuw op maat zodra het tabblad zichtbaar wordt
 document.addEventListener('click', e=>{ const t=e.target.closest && e.target.closest('.kpi-tab[data-tab="kpi"]'); if(t && chart) setTimeout(()=>{ try{ chart.resize(); chart.update('none'); }catch(_){} }, 50); });
 function renderBadge(mm){
@@ -506,8 +514,8 @@ function renderChart(){
     const vals = asc.map(mm => getValue(mm, spid, kpi.id));
     datasets.push(Object.assign(makeDataset(kpi.name, vals, PALETTE[0], type), {yAxisID:'y', order:1}));
     if (kpi.direction !== 'count_only'){
-      datasets.push(Object.assign(thresholdLine('Groen-grens ('+kpi.green+')', kpi.green, labels.length, '#2e7d32'), {yAxisID:'y', order:1}));
-      datasets.push(Object.assign(thresholdLine('Geel-grens ('+kpi.yellow+')', kpi.yellow, labels.length, '#8a6d00'), {yAxisID:'y', order:1}));
+      datasets.push(Object.assign(thresholdLine('Groen-grens ('+kpi.green+')', kpi.green, labels.length, isLightTheme()?'#2e7d32':'#4ADE80'), {yAxisID:'y', order:1}));
+      datasets.push(Object.assign(thresholdLine('Geel-grens ('+kpi.yellow+')', kpi.yellow, labels.length, isLightTheme()?'#8a6d00':'#FBBF24'), {yAxisID:'y', order:1}));
     }
     note.textContent = kpi.name + ' — norm ' + kpi.norm + ' · scope: ' +
       (spid==='__ALL__'?'bedrijfsbreed':spid) + (asc.length<2?' · (upload meer lijsten voor een trend)':'');
@@ -522,9 +530,10 @@ function renderChart(){
   }
   chart = new Chart(ctx, { type, data:{labels, datasets},
     options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
-      plugins:{legend:{position:'bottom'}},
+      plugins:{legend:{position:'bottom', labels:{color:themeVar('--text','#e8edf5')}}},
       scales:{
-        y:{beginAtZero:true, title:{display:!!yTitle, text:yTitle}},
+        x:{ ticks:{color:themeVar('--muted','#6b7a99')}, grid:{color:themeVar('--border','#1e3a6e')} },
+        y:{beginAtZero:true, title:{display:!!yTitle, text:yTitle, color:themeVar('--muted','#6b7a99')}, ticks:{color:themeVar('--muted','#6b7a99')}, grid:{color:themeVar('--border','#1e3a6e')}},
         y1:{ beginAtZero:true, position:'right', stacked:true,
           title:{display:hasCounts, text:'Aantal PO-regels', color:COUNT_COLOR_EXP},
           ticks:{color:COUNT_COLOR_EXP},
