@@ -70,6 +70,24 @@
   const SUPNAME = {};          // supKey → kortste naam
   const nameSup = (k, n) => { if (k && n && (!SUPNAME[k] || n.length < SUPNAME[k].length)) SUPNAME[k] = n; };
 
+  // ── Land van herkomst / bestemming ──────────────────────────────────────
+  const COO_ALIAS = { UK: 'GB', TU: 'TR', LIT: 'LT', IRL: 'IE', NETHERLANDS: 'NL', NEDERLAND: 'NL', DUITSLAND: 'DE', GERMANY: 'DE', INDIA: 'IN', 'VIET NAM': 'VN', VIETNAM: 'VN', CHINA: 'CN', POLAND: 'PL', ITALY: 'IT' };
+  const ISO = { NL: [528, 'Nederland'], DE: [276, 'Duitsland'], CN: [156, 'China'], PL: [616, 'Polen'], IT: [380, 'Italië'], IN: [356, 'India'], TR: [792, 'Turkije'],
+    FI: [246, 'Finland'], DK: [208, 'Denemarken'], VN: [704, 'Vietnam'], KR: [410, 'Zuid-Korea'], CH: [756, 'Zwitserland'], TW: [158, 'Taiwan'], NO: [578, 'Noorwegen'],
+    US: [840, 'Verenigde Staten'], GB: [826, 'Verenigd Koninkrijk'], RO: [642, 'Roemenië'], JP: [392, 'Japan'], FR: [250, 'Frankrijk'], BE: [56, 'België'], SE: [752, 'Zweden'],
+    ES: [724, 'Spanje'], MY: [458, 'Maleisië'], AT: [40, 'Oostenrijk'], EE: [233, 'Estland'], PT: [620, 'Portugal'], CZ: [203, 'Tsjechië'], SK: [703, 'Slowakije'],
+    HU: [348, 'Hongarije'], LU: [442, 'Luxemburg'], TH: [764, 'Thailand'], LV: [428, 'Letland'], SI: [705, 'Slovenië'], MT: [470, 'Malta'], SG: [702, 'Singapore'],
+    HR: [191, 'Kroatië'], LT: [440, 'Litouwen'], MX: [484, 'Mexico'], BR: [76, 'Brazilië'], GE: [268, 'Georgië'], MA: [504, 'Marokko'], IE: [372, 'Ierland'], GR: [300, 'Griekenland'],
+    RS: [688, 'Servië'], ZA: [710, 'Zuid-Afrika'], CA: [124, 'Canada'], AU: [36, 'Australië'], IL: [376, 'Israël'], AE: [784, 'Ver. Arabische Emiraten'], SA: [682, 'Saoedi-Arabië'],
+    ID: [360, 'Indonesië'], PH: [608, 'Filipijnen'], UA: [804, 'Oekraïne'], BG: [100, 'Bulgarije'], IS: [352, 'IJsland'], CY: [196, 'Cyprus'], EG: [818, 'Egypte'], AR: [32, 'Argentinië'] };
+  function cooKey(v) { const s = String(v || '').trim().toUpperCase(); if (!s) return ''; const a = COO_ALIAS[s] || s; return ISO[a] ? a : (a === 'EU' ? 'EU' : '?' + a); }
+  // Bestemmingen in de moederlijst → plaats met coördinaten
+  const DEST = { haiphong: ['Haiphong', 20.86, 106.68], hanoi: ['Hanoi', 21.03, 105.85], namtrieu: ['Haiphong', 20.86, 106.68], charleston: ['Charleston SC', 32.78, -79.93],
+    atlanta: ['Atlanta GA', 33.75, -84.39], mobile: ['Mobile AL', 30.69, -88.04], brunswick: ['Brunswick GA', 31.15, -81.49], philadelphia: ['Philadelphia', 39.95, -75.17] };
+  function dstKey(v) { const s = String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!s) return ''; if (s.includes('haiphong') || s.includes('namtrieu')) return 'haiphong'; if (s.includes('hanoi')) return 'hanoi';
+    if (s.includes('atalanta') || s.includes('atlanta')) return 'atlanta'; for (const k of Object.keys(DEST)) if (s.includes(k)) return k; return ''; }
+
   function buildFacts(src) {
     const F = { po: [], exp: [], ar: [], ml: [] };
     // Buyer / technisch coördinator per PO (uit de expediting- en related-lijst)
@@ -117,13 +135,14 @@
       const iP = col(H, 'Project #', 'Project'), iRec = col(H, 'Received'), iEta = col(H, 'ETA'), iEtd = col(H, 'ETD'), iSh = col(H, 'Shipment'),
             iRef = col(H, 'Deliveryref'), iCo = col(H, 'Collo'), iSu = col(H, 'Name of Supplier'), iPO = col(H, 'IHC PO'), iIt = col(H, 'Item #'),
             iLi = col(H, 'Logistic inspection'), iIr = col(H, 'Inspection result'), iDp = col(H, 'Delivery performance'), iLo = col(H, 'Location'),
-            iDe = col(H, 'Item description');
+            iDe = col(H, 'Item description'), iCoo = col(H, 'Country of Origin'), iDst = col(H, 'Destination'), iGw = col(H, 'Gross Weight (kg)');
       src.ml.rows.forEach((r, i) => {
         const s = canon(cell(r, iP)), n = str(r, iSu), k = supKey(n); nameSup(k, n);
         const x = pi(str(r, iPO));
         F.ml.push({ s, m: mainOf(s), k, b: x.b, tc: x.tc, rec: ts(cell(r, iRec)), eta: ts(cell(r, iEta)), etd: ts(cell(r, iEtd)),
           sh: str(r, iSh), ref: str(r, iRef), co: str(r, iCo) || ('#' + i), po: str(r, iPO), it: str(r, iIt),
-          li: str(r, iLi), ir: str(r, iIr), dp: str(r, iDp), loc: str(r, iLo), desc: str(r, iDe) });
+          li: str(r, iLi), ir: str(r, iIr), dp: str(r, iDp), loc: str(r, iLo), desc: str(r, iDe),
+          coo: cooKey(str(r, iCoo)), dst: dstKey(str(r, iDst)), gw: parseFloat(String(cell(r, iGw)).replace(',', '.')) || 0 });
       });
     }
     return F;
@@ -266,6 +285,26 @@
       <div class="tile-ds">${d}</div><div class="tile-s">${sub}</div>${sp || ''}</div>`;
   }
 
+  // Meter (gauge) met naald en zones: rood < 50%, geel 50–80%, groen ≥ 80%
+  const GZ = [50, 80];
+  function gauge(v) {
+    const cx = 100, cy = 82, r = 72, P = (deg, rr) => { const a = (deg - 90) * Math.PI / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
+    const arc = (a0, a1, rr) => { const [x0, y0] = P(a0, rr), [x1, y1] = P(a1, rr); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${rr} ${rr} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    const A = x => -90 + Math.max(0, Math.min(100, x)) * 1.8;
+    const zones = [[0, GZ[0], '#D91F2C'], [GZ[0], GZ[1], '#E8B923'], [GZ[1], 100, '#3FB950']].map(([f, t, c]) => `<path d="${arc(A(f) + .6, A(t) - .6, r)}" stroke="${c}" stroke-width="11" fill="none"/>`).join('');
+    const ticks = [0, 25, 50, 75, 100].map(t => { const [x0, y0] = P(A(t), r - 13), [x1, y1] = P(A(t), r - 7); return `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" class="g-tick"/>`; }).join('');
+    const [nx, ny] = P(A(v ?? 0), r - 16);
+    return ` <svg class="tile-gauge" viewBox="0 0 200 118" role="img" aria-label="Meter: ${nl(v, 1)}% besteld">${zones}${ticks}
+      ${v == null ? '' : `<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="g-needle"/><circle cx="${cx}" cy="${cy}" r="5" class="g-hub"/>`}
+      <text x="${cx}" y="${cy + 31}" text-anchor="middle" class="g-val">${v == null ? '—' : nl(v, 1) + '%'}</text>
+      <text x="${cx - r}" y="${cy + 14}" text-anchor="middle" class="g-lab">0</text><text x="${cx + r}" y="${cy + 14}" text-anchor="middle" class="g-lab">100</text></svg>`;
+  }
+  function gaugeTile(R) {
+    const v = R.total ? pct(R.besteld, R.total) : null;
+    return `<div class="tile gauge-t"><div class="tile-t">Hele schip besteld</div>${gauge(v)}
+      <div class="tile-s">${R.total ? `${nl(R.besteld)} besteld · ${nl(R.teB)} te bestellen · ${nl(R.prelim)} preliminary` : 'geen Project Overview in de selectie'}</div></div>`;
+  }
+
   function renderTiles(R) {
     const Hall = histSeries();
     // meetmomenten van de expeditinglijst en van de moederlijst apart: elk vergelijkt met zijn eigen vorige upload
@@ -290,9 +329,7 @@
       tile('🚢', 'Shipments zonder ETD/ETA', nShip ? nl(pct(nNo, nShip), 1) + '%' : '—',
         prevM ? delta(pct(nNo, nShip), pct(prevM.shn, prevM.sh), ' pt', false) + ` <small>vs ${fmtD(new Date(prevM.d).getTime())}</small>` : noTrend,
         nShip ? `${nl(nNo)} van ${nl(nShip)} shipments` : 'geen shipments in de selectie', spark(HM ? HM.map(h => pct(h.shn, h.sh)) : [], C.gold), nNo ? 'warn' : ''),
-      tile('📦', 'Hele schip besteld', R.total ? nl(pct(R.besteld, R.total), 1) + '%' : '—', '<span class="tile-d na">Project Overview</span>',
-        R.total ? `<span class="mini-bar" title="besteld / te bestellen / preliminary"><i style="width:${pct(R.besteld, R.total)}%;background:${C.blue}"></i><i style="width:${pct(R.teB, R.total)}%;background:${C.gold}"></i><i style="width:${pct(R.prelim, R.total)}%;background:${C.red}"></i></span>
-          ${nl(R.besteld)} besteld · ${nl(R.teB)} te bestellen · ${nl(R.prelim)} preliminary` : 'geen Project Overview in de selectie', ''),
+      gaugeTile(R),
     ].join('');
   }
 
@@ -491,6 +528,70 @@
     }).join('')}</tbody>` : '<tbody><tr><td class="muted">Geen ontvangsten in de laatste 4 maanden.</td></tr></tbody>';
   }
 
+  // Kaart: land van herkomst (blauwtinten) en bestemming (rode stippen) — moederlijst
+  let WORLD = null, worldLoading = null, mapView = 'world', mapSel = null;
+  function loadWorld() {
+    if (WORLD) return Promise.resolve(WORLD);
+    if (worldLoading) return worldLoading;
+    const js = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+    worldLoading = (async () => {
+      if (!window.d3 || !window.d3.geoPath) { await js('https://cdn.jsdelivr.net/npm/d3-array@3/dist/d3-array.min.js'); await js('https://cdn.jsdelivr.net/npm/d3-geo@3/dist/d3-geo.min.js'); }
+      if (!window.topojson) await js('https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js');
+      const topo = await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')).json();
+      WORLD = topojson.feature(topo, topo.objects.countries).features.filter(f => f.id !== '010');   // zonder Antarctica
+      return WORLD;
+    })();
+    return worldLoading;
+  }
+  window.E2EMap = v => { if (v === 'world' || v === 'europe' || v === 'asia') mapView = v; else mapSel = mapSel === v ? null : v; if (LAST) renderMap(LAST); };
+  function renderMap(R) {
+    const wrap = $('mapSvg'); if (!wrap) return;
+    const by = {}, dst = {}; let none = 0, other = 0, noDst = 0;
+    R.ml.forEach(f => {
+      if (!f.coo) none++; else if (f.coo === 'EU' || f.coo[0] === '?') other++;
+      else { const o = by[f.coo] || (by[f.coo] = { n: 0, kg: 0, sup: {} }); o.n++; o.kg += f.gw; o.sup[f.k] = (o.sup[f.k] || 0) + 1; }
+      if (f.dst) { const d = dst[f.dst] || (dst[f.dst] = { n: 0, coo: {} }); d.n++; if (f.coo) d.coo[f.coo] = (d.coo[f.coo] || 0) + 1; } else noDst++;
+    });
+    const tot = Object.values(by).reduce((a, o) => a + o.n, 0);
+    $('mapSub').innerHTML = `${nl(tot)} regels met een land van herkomst · ${nl(Object.keys(by).length)} landen` + (none || other ? ` · ${nl(none + other)} zonder (geldig) land` : '') +
+      ` · <span class="dot" style="background:#D91F2C"></span>bestemming (${nl(R.ml.length - noDst)} regels)`;
+    // lijst top-landen
+    const top = Object.entries(by).sort((a, b) => b[1].n - a[1].n);
+    const max = top.length ? top[0][1].n : 1;
+    $('mapList').innerHTML = `<table class="mini-t"><thead><tr><th>Land van herkomst</th><th class="n">Regels</th><th class="n">%</th></tr></thead><tbody>${top.slice(0, 12).map(([c, o]) =>
+      `<tr class="${c === mapSel ? 'sel' : ''}"><td><a href="#" onclick="E2EMap(${js(c)});return false">${esc(ISO[c][1])}</a></td><td class="n">${nl(o.n)}</td><td class="n">${nl(pct(o.n, tot), 1)}</td></tr>`).join('')}</tbody></table>
+      <table class="mini-t" style="margin-top:.5rem"><thead><tr><th>Bestemming</th><th class="n">Regels</th></tr></thead><tbody>${Object.entries(dst).sort((a, b) => b[1].n - a[1].n).map(([k, d]) =>
+      `<tr><td><span class="dot" style="background:#D91F2C;margin-left:0"></span>${esc(DEST[k][0])}</td><td class="n">${nl(d.n)}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">geen bestemming ingevuld</td></tr>'}</tbody></table>
+      ${mapSel && by[mapSel] ? `<div class="map-sel"><b>${esc(ISO[mapSel][1])}</b> · top leveranciers<br>${Object.entries(by[mapSel].sup).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) =>
+        `<a href="#" onclick="E2EFilter('sup',${js(k)});return false">${esc(SUPNAME[k] || k)}</a> (${nl(n)})`).join('<br>')}</div>` : ''}`;
+    document.querySelectorAll('.map-v').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mapView)));
+    loadWorld().then(world => {
+      const W = wrap.clientWidth || 700, Hh = Math.round(W * (mapView === 'world' ? .5 : .62));
+      const light = document.documentElement.getAttribute('data-theme') === 'light';
+      const proj = d3.geoNaturalEarth1();
+      const ext = mapView === 'europe' ? { type: 'MultiPoint', coordinates: [[-12, 35], [33, 71]] } : mapView === 'asia' ? { type: 'MultiPoint', coordinates: [[60, -8], [150, 50]] } : null;
+      if (ext) proj.fitExtent([[6, 6], [W - 6, Hh - 6]], ext); else proj.fitExtent([[4, 4], [W - 4, Hh - 4]], { type: 'FeatureCollection', features: world });
+      const path = d3.geoPath(proj);
+      const byNum = {}; Object.entries(by).forEach(([c, o]) => { byNum[String(ISO[c][0]).padStart(3, '0')] = [c, o]; });
+      // blauwtinten op log-schaal: veel regels = donker/verzadigd blauw
+      const shade = n => { const t = Math.log(1 + n) / Math.log(1 + max); return light ? `rgba(0,51,102,${(.15 + .85 * t).toFixed(2)})` : `rgba(127,179,232,${(.18 + .82 * t).toFixed(2)})`; };
+      const empty = light ? '#e6ebf1' : '#16294a', stroke = light ? '#ffffff' : '#0A1628';
+      let svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Kaart van herkomstlanden en bestemmingen">`;
+      world.forEach(f => {
+        const hit = byNum[f.id], d = path(f); if (!d) return;
+        const tip = hit ? `${ISO[hit[0]][1]}: ${nl(hit[1].n)} regels (${nl(pct(hit[1].n, tot), 1)}%)` : (f.properties && f.properties.name) || '';
+        svg += `<path d="${d}" fill="${hit ? shade(hit[1].n) : empty}" stroke="${hit && hit[0] === mapSel ? (light ? '#D91F2C' : '#E8B923') : stroke}" stroke-width="${hit && hit[0] === mapSel ? 1.6 : .5}"${hit ? ` class="map-c" onclick="E2EMap(${js(hit[0])})"` : ''}><title>${esc(tip)}</title></path>`;
+      });
+      const dmax = Math.max(1, ...Object.values(dst).map(d => d.n));
+      Object.entries(dst).sort((a, b) => b[1].n - a[1].n).forEach(([k, d]) => {
+        const p = proj([DEST[k][2], DEST[k][1]]); if (!p) return;
+        const r = 3 + 9 * Math.sqrt(d.n / dmax);
+        svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r.toFixed(1)}" fill="#D91F2C" fill-opacity=".75" stroke="${light ? '#fff' : '#0A1628'}" stroke-width="1"><title>${esc(DEST[k][0])}: ${nl(d.n)} regels</title></circle>`;
+      });
+      wrap.innerHTML = svg + '</svg>';
+    }).catch(() => { wrap.innerHTML = '<p class="muted">De wereldkaart kon niet geladen worden (geen verbinding met de kaartbron).</p>'; });
+  }
+
   // Automatische meldingen
   function renderAlerts(R) {
     const A = [];
@@ -576,7 +677,7 @@
     if (!F) return;
     const R = calc(); LAST = R;
     $('e2eScope').textContent = [FILTER.main || 'alle projecten', FILTER.sub, SUPNAME[FILTER.sup] || '', FILTER.b, FILTER.tc].filter(Boolean).join(' · ') + ' · ' + PER_LABEL[FILTER.per];
-    [renderTiles, renderOtdTrend, renderXmr, renderCalendar, renderPareto, renderStatus, renderHeat, renderHist, renderDwell, renderMatrix, renderAlerts, renderDelivery, renderRecent, renderTable]
+    [renderTiles, renderOtdTrend, renderXmr, renderCalendar, renderPareto, renderStatus, renderHeat, renderHist, renderDwell, renderMatrix, renderAlerts, renderMap, renderDelivery, renderRecent, renderTable]
       .forEach(fn => { try { fn(R); } catch (e) { console.error('E2E ' + fn.name, e); } });
   }
 

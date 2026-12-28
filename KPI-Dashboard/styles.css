@@ -324,3 +324,24 @@ html[data-theme="light"] .heat td.na{background:#f1f4f8}
 html[data-theme="light"] .heat td.trend{color:#1f2937}
 html[data-theme="light"] .dz-title{color:#003366}
 html[data-theme="light"] .mini-t td{border-bottom-color:#e2e8f0}
+
+/* meter (gauge) in de tegel */
+.tile-gauge{width:100%;max-width:190px;margin:.1rem auto 0;display:block}
+.tile-gauge .g-tick{stroke:var(--muted);stroke-width:1}
+.tile-gauge .g-needle{stroke:var(--text);stroke-width:3;stroke-linecap:round}
+.tile-gauge .g-hub{fill:var(--text)}
+.tile-gauge .g-val{fill:var(--kpi-navy);font-size:24px;font-weight:800}
+.tile-gauge .g-lab{fill:var(--muted);font-size:10px}
+.gauge-t .tile-s{margin-top:0}
+/* kaart */
+.map-tools{float:right;display:inline-flex;gap:4px}
+.map-v{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:5px;padding:1px 8px;font-size:.72rem;cursor:pointer;text-transform:none;letter-spacing:0}
+.map-v[aria-pressed="true"]{border-color:var(--kpi-navy);color:var(--kpi-navy);background:rgba(127,179,232,.12)}
+.map-svg svg{display:block}
+.map-svg .map-c{cursor:pointer}
+.map-svg .map-c:hover{opacity:.8}
+.mini-t tr.sel td{color:var(--gold);font-weight:700}
+.map-sel{margin-top:.5rem;font-size:.75rem;line-height:1.5;border-top:1px solid var(--border);padding-top:.4rem}
+.map-sel a{color:var(--kpi-navy)}
+html[data-theme="light"] .mini-t tr.sel td{color:#003366}
+.tile-gauge .g-val{font-size:22px}

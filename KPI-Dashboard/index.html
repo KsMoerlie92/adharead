@@ -8,7 +8,7 @@
   <link rel="icon" href="../shared/logo.png" />
   <title>Expediting KPI – Dashboard</title>
   <link rel="stylesheet" href="../shared/nav.css" />
-  <link rel="stylesheet" href="styles.css?v=20261228e" />
+  <link rel="stylesheet" href="styles.css?v=20261228g" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="../shared/expediting-core.js"></script>
@@ -77,6 +77,13 @@
         <div class="table-wrap"><table class="heat matrix" id="matrix"></table></div>
         <p class="dz-s legend"><span class="lg" style="background:#b3261e">&lt;50</span><span class="lg" style="background:#c26a1f">50–69</span><span class="lg" style="background:#b8901a">70–79</span><span class="lg" style="background:#689f38">80–89</span><span class="lg" style="background:#2e7d32">90–100</span></p></section>
       <section class="dz-p"><h3>Meldingen</h3><div class="alerts" id="alerts"></div></section>
+    </div>
+
+    <div class="dz-grid g2">
+      <section class="dz-p"><h3>Herkomst en bestemming <small>moederlijst · blauw = land van herkomst, rood = bestemming</small>
+          <span class="map-tools"><button class="map-v" data-v="world" onclick="E2EMap('world')">Wereld</button><button class="map-v" data-v="europe" onclick="E2EMap('europe')">Europa</button><button class="map-v" data-v="asia" onclick="E2EMap('asia')">Azië</button></span></h3>
+        <p class="dz-s" id="mapSub"></p><div id="mapSvg" class="map-svg"><p class="muted">Kaart laden…</p></div></section>
+      <section class="dz-p"><h3>Herkomst per land <small>klik = details</small></h3><div id="mapList"></div></section>
     </div>
 
     <div class="dz-grid g2">
@@ -189,7 +196,7 @@
 
   <script src="app.js?v=20261228d"></script>
   <script src="../shared/project-relations.js"></script>
-<script src="e2e.js?v=20261228g"></script>
+<script src="e2e.js?v=20261228i"></script>
   <script src="../shared/shared.js"></script>
 
 </body>
