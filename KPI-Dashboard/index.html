@@ -8,7 +8,7 @@
   <link rel="icon" href="../shared/logo.png" />
   <title>Expediting KPI – Dashboard</title>
   <link rel="stylesheet" href="../shared/nav.css" />
-  <link rel="stylesheet" href="styles.css?v=20261221" />
+  <link rel="stylesheet" href="styles.css?v=20261228d" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="../shared/expediting-core.js"></script>
@@ -37,29 +37,82 @@
     <button class="kpi-tab" role="tab" data-tab="e2e" aria-selected="false">🌐 E2E overzicht</button>
   </nav>
 
-  <main class="container" id="e2eView" hidden>
-    <section class="e2e-head">
+  <main class="container e2e-wide" id="e2eView" hidden>
+    <section class="dz-head">
       <div>
-        <h2 class="section-title" style="margin:0">E2E overzicht — wat kunnen we nog verwachten?</h2>
-        <p class="subtitle" style="margin:.2rem 0 0">Hele schip = 100% · nog te verwachten vanuit expediting · documenten · AFS · shipments</p>
+        <h2 class="dz-title">E2E Supply Chain Dashboard</h2>
+        <p class="dz-subt">Van bestelling tot shipment · <span id="e2eScope"></span></p>
       </div>
-      <label class="e2e-sel">Project <select id="e2eProject" class="val-select"></select></label>
+      <div class="dz-asof" id="e2eAsOf"></div>
     </section>
-    <section class="e2e-cards" id="e2eCards"><div class="muted">Laden…</div></section>
-    <section class="e2e-panel">
-      <h3>Hele schip = 100% per project</h3>
-      <div id="e2eChartWrap"><div style="position:relative;height:160px"><canvas id="e2eChart"></canvas></div></div>
-      <p id="e2eChartEmpty" class="muted" style="display:none">Nog geen Project Overview geüpload. Upload de Total Project Overview per project op de Admin-pagina.</p>
+
+    <section class="dz-filters" aria-label="Filters">
+      <label>Project<select id="fMain"></select></label>
+      <label>Subproject<select id="fSub"></select></label>
+      <label>Leverancier<select id="fSup"></select></label>
+      <label>Buyer<select id="fBuyer"></select></label>
+      <label>Coördinator<select id="fTc"></select></label>
+      <label>Periode<select id="fPer">
+        <option value="24m">Laatste 24 maanden</option><option value="12m">Laatste 12 maanden</option>
+        <option value="ytd">Dit jaar</option><option value="py">Vorig jaar</option><option value="all">Alle jaren</option></select></label>
+      <label title="Waarmee de ontvangstdatum vergeleken wordt">Op tijd t.o.v.<select id="fRef">
+        <option value="pl">Geplande leverdatum (leverancier)</option><option value="w">Gewenste datum (IHC)</option></select></label>
+      <button class="dz-reset" id="fReset" type="button">⟲ Filters wissen</button>
+      <div class="dz-chips" id="fChips"></div>
     </section>
-    <section class="e2e-panel">
-      <h3>Wanneer komt het bestelde binnen?</h3>
-      <p class="muted" id="e2eDelSub" style="margin:.1rem 0 .6rem">Bestelde items per maand van de Planned Delivery Date.</p>
-      <div style="position:relative;height:260px"><canvas id="e2eDelChart"></canvas></div>
-    </section>
-    <section class="e2e-panel">
-      <h3>Per project</h3>
-      <div class="table-wrap"><table class="e2e-table" id="e2eTable"></table></div>
-    </section>
+
+    <section class="dz-tiles" id="e2eTiles"><div class="muted">Laden…</div></section>
+
+    <div class="dz-grid g3">
+      <section class="dz-p"><h3>Leverbetrouwbaarheid (OTD) <small>per ontvangstmaand</small></h3><p class="dz-s" id="otdSub"></p>
+        <div class="dz-c" style="height:250px"><canvas id="cOtd"></canvas></div></section>
+      <section class="dz-p"><h3>Controlekaart vertraging <small>XmR · <span id="xmrT"></span></small></h3><p class="dz-s" id="xmrSub"></p>
+        <div class="dz-c" style="height:160px"><canvas id="cXbar"></canvas></div>
+        <div class="dz-lab">Moving range</div><div class="dz-c" style="height:72px"><canvas id="cMr"></canvas></div></section>
+      <section class="dz-p"><h3>Leveringskalender</h3>
+        <p class="dz-s"><span class="dot" style="background:#2e7d32"></span>op tijd <span class="dot" style="background:#b8901a"></span>deels <span class="dot" style="background:#b3261e"></span>te laat / open verstreken <span class="dot" style="background:#4A90C2"></span>gepland</p>
+        <div class="cal" id="calGrid"></div><div class="cal-day" id="calDay"></div></section>
+    </div>
+
+    <div class="dz-grid g3">
+      <section class="dz-p"><h3>Te late open regels per leverancier <small>Pareto</small></h3><p class="dz-s" id="parSub"></p>
+        <div class="dz-c" style="height:250px"><canvas id="cPareto"></canvas></div></section>
+      <section class="dz-p"><h3>Hele schip = 100% <small>bestelstatus per hoofdproject · klik = filter</small></h3>
+        <div class="dz-c" style="height:220px"><canvas id="cStatus"></canvas></div></section>
+      <section class="dz-p"><h3>OTD per project × kwartaal</h3><p class="dz-s" id="heatSub"></p>
+        <div class="table-wrap"><table class="heat" id="heat"></table></div></section>
+    </div>
+
+    <div class="dz-grid g4">
+      <section class="dz-p"><h3>Verdeling vertraging <small>levervenster</small></h3>
+        <div class="dz-split"><div class="dz-c" style="height:210px"><canvas id="cHist"></canvas></div><div id="histStats"></div></div></section>
+      <section class="dz-p"><h3>Dagen bij AFS per collo</h3><p class="dz-s" id="dwSub"></p>
+        <div class="dz-c" style="height:210px"><canvas id="cDwell"></canvas></div></section>
+      <section class="dz-p"><h3>Leveranciersmatrix <small>OTD % per maand</small></h3>
+        <div class="table-wrap"><table class="heat matrix" id="matrix"></table></div>
+        <p class="dz-s legend"><span class="lg" style="background:#b3261e">&lt;50</span><span class="lg" style="background:#c26a1f">50–69</span><span class="lg" style="background:#b8901a">70–79</span><span class="lg" style="background:#689f38">80–89</span><span class="lg" style="background:#2e7d32">90–100</span></p></section>
+      <section class="dz-p"><h3>Meldingen</h3><div class="alerts" id="alerts"></div></section>
+    </div>
+
+    <div class="dz-grid g2">
+      <section class="dz-p"><h3>Wanneer komt het bestelde binnen?</h3><p class="dz-s" id="delSub"></p>
+        <div class="dz-c" style="height:220px"><canvas id="cDel"></canvas></div></section>
+      <section class="dz-p"><h3>Rapporten &amp; tools</h3>
+        <div class="dz-links">
+          <a href="../PO-Matcher/"><span>📬</span>Dagrapport AFS<small>Expediting Tool</small></a>
+          <a href="../PO-Matcher/"><span>✅</span>Opboeken<small>Expediting Tool</small></a>
+          <a href="../Legplan/"><span>🚢</span>Shipments<small>Logistic Portal</small></a>
+          <a href="../Itemlijst-Validator/"><span>📋</span>Itemlijsten<small>Validator</small></a>
+          <a href="#" onclick="document.querySelector('.kpi-tab[data-tab=kpi]').click();return false"><span>📊</span>KPI's expediting<small>Meetmomenten</small></a>
+          <a href="../Admin/"><span>⬆️</span>Uploads<small>Admin</small></a>
+        </div></section>
+    </div>
+
+    <section class="dz-p"><h3>Recente ontvangsten bij AFS</h3>
+      <div class="table-wrap"><table class="dz-t" id="recent"></table></div></section>
+
+    <section class="dz-p"><h3>Per project <small>klik op een project om te filteren</small></h3>
+      <div class="table-wrap"><table class="e2e-table" id="ptable"></table></div><p class="dz-s" id="ptMore" style="margin-top:.4rem"></p></section>
   </main>
 
   <main class="container" id="kpiView">
@@ -151,7 +204,7 @@
 
   <script src="app.js"></script>
   <script src="../shared/project-relations.js"></script>
-<script src="e2e.js?v=20261223b"></script>
+<script src="e2e.js?v=20261228c"></script>
   <script src="../shared/shared.js"></script>
 
 </body>

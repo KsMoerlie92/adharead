@@ -101,6 +101,9 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
       (voor de FAT Overview en de documentatie per systeem in de BETA-tab van de Large Item Overview). Commit dat bestand eveneens naar <code>shared/</code>.
       <button class="btn" id="fat-redownload" style="margin-left:.4rem" disabled>↻ addreq-list.json opnieuw downloaden</button>
     </p>
+    <p class="muted" style="margin-top:.5rem">Bij elke upload wordt ook <code>kpi-history.json</code> gedownload: een momentopname van open regels en documenten per subproject, voor de trends in het E2E-dashboard. Commit dat bestand ook naar <code>shared/</code>.
+      <button class="btn" id="hist-redownload" style="margin-left:.4rem" disabled>↻ kpi-history.json opnieuw downloaden</button></p>
+    <p class="muted" id="histmsg"></p>
     <p class="muted" id="fatmsg" style="margin-top:.4rem">Add Req-blad: nog niet ingelezen in deze sessie</p>
     <p class="muted" style="margin-top:.7rem;line-height:1.55">
       Staan er ook projecten van de andere organisatie in de lijst (DE…, SH…, SE…, SMIT…), dan gaan die naar een apart
@@ -217,6 +220,7 @@ code{background:#0c1a36;padding:.05rem .35rem;border-radius:4px;font-family:var(
 <script src="../shared/fat-data.js"></script>
 <script src="../shared/moederlijst-data.js?v=20261216"></script>
 <script src="../shared/project-overview-data.js?v=20261221"></script>
+<script src="../shared/kpi-history.js?v=20261228"></script>
 <script>
 const dz=document.getElementById('dz'),fi=document.getElementById('file');
 let _lastCommitJSON=null, _lastFatJSON=null;
@@ -267,6 +271,17 @@ function read(file){
         fm.textContent='Blad "'+fsn+'": '+t.rows.length.toLocaleString('nl-NL')+' requirement-regels ✓ — commit het gedownloade addreq-list.json naar shared/';
       }else{ _lastFatJSON=null; fb.disabled=true; fm.textContent='Geen Add Req-blad in dit bestand — addreq-list.json niet bijgewerkt.'; }
     }catch(err){ _lastFatJSON=null; fb.disabled=true; fm.textContent='Add Req-blad: fout — '+err.message; }
+    // Momentopname voor de trends in het E2E-dashboard → kpi-history.json
+    try{
+      const hm=document.getElementById('histmsg');
+      let prev=null; try{ const r=await fetch('../shared/kpi-history.json',{cache:'no-cache'}); if(r.ok) prev=await r.json(); }catch(e){}
+      const snap=KpiHistory.snapshot(JSON.parse(_lastCommitJSON), _lastFatJSON?JSON.parse(_lastFatJSON):null, file.name);
+      _lastHistJSON=JSON.stringify(KpiHistory.merge(prev,snap));
+      setTimeout(()=>_offerDownload(_lastHistJSON,'kpi-history.json'),1200);
+      const n=(JSON.parse(_lastHistJSON).snapshots||[]).length;
+      if(hm) hm.innerHTML='Momentopname '+snap.date+' toegevoegd ('+n+' in totaal) ✓ — commit het gedownloade <code>kpi-history.json</code> naar shared/';
+      document.getElementById('hist-redownload').disabled=false;
+    }catch(err){ const hm=document.getElementById('histmsg'); if(hm) hm.textContent='Momentopname: fout — '+err.message; }
     showStatus();
   }catch(err){ document.getElementById('msg').textContent='Fout: '+err.message; } };
   r.readAsArrayBuffer(file);
@@ -283,7 +298,8 @@ async function showStatus(){
   kpis.innerHTML=[[lines.length,'open regels'],[sup.length,'leveranciers'],[multi,'multi-project'],[late,'te laat'],[unconf,'onbevestigd']]
     .map(p=>'<div class="kpi"><b>'+p[0].toLocaleString('nl-NL')+'</b><small>'+p[1]+'</small></div>').join('');
 }
-let _lastRelJSON=null;
+let _lastRelJSON=null, _lastHistJSON=null;
+document.getElementById('hist-redownload').onclick=()=>{ if(_lastHistJSON) _offerDownload(_lastHistJSON,'kpi-history.json'); };
 document.getElementById('rel-redownload').onclick=()=>{ if(_lastRelJSON) _offerDownload(_lastRelJSON,'related-data.json'); };
 document.getElementById('fat-redownload').onclick=()=>{ if(_lastFatJSON) _offerDownload(_lastFatJSON,'addreq-list.json'); };
 document.getElementById('clear').onclick=async()=>{ if(confirm('Centrale lijst wissen?')){ await ExpeditingData.clear(); showStatus(); } };
