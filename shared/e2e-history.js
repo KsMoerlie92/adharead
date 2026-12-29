@@ -1,13 +1,14 @@
-// ── KPI-historie: momentopname per expeditingupload ──────────────────────
-// De Admin-pagina maakt bij elke upload van de bedrijfsbrede expeditinglijst
-// een momentopname per Sub Project ID en biedt e2e-history.json aan om te
-// committen. Het E2E-dashboard gebruikt de reeks voor trends en "vs vorige".
+// ── E2E-historie: meetmoment per upload ───────────────────────────────────
+// Twee aparte bestanden in shared/, elk met hun eigen meetmomenten:
+//   e2e-history-expediting.json   bij elke upload van de bedrijfsbrede expeditinglijst
+//   e2e-history-moederlijst.json  bij elke upload van de gecombineerde moederlijst
+// De Admin-pagina biedt het juiste bestand aan om te committen. Het E2E-dashboard gebruikt de reeks voor trends en "vs vorige".
 //   o  = open PO-regels           l   = waarvan Planned Delivery Date verstreken
 //   ar = open documenten           arl = waarvan Date Required verstreken
 // Bij elke upload van de gecombineerde moederlijst komt er per project bij (ml):
 //   sh = shipments  shn = waarvan zonder ETD of ETA  afs = collo's bij AFS zonder ETA
 //   dw = som dagen bij AFS (ETA − ontvangst) en dn = aantal collo's daarvoor
-// Een upload op dezelfde dag vult de momentopname van die dag aan.
+// Een tweede upload op dezelfde dag vervangt het meetmoment van die dag.
 (function (g) {
   const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const col = (H, n) => H.findIndex(h => norm(h) === norm(n));
@@ -65,12 +66,12 @@
     return { date, mlFile: filename || '', ml: out };
   }
   // Samenvoegen: dezelfde dag aanvullen (expediting en moederlijst los van elkaar)
-  function merge(existing, snap) {
+  function merge(existing, snap, source) {
     const list = (existing && existing.snapshots ? existing.snapshots : []).slice();
     const i = list.findIndex(s => s.date === snap.date);
     if (i >= 0) list[i] = Object.assign({}, list[i], snap); else list.push(snap);
     list.sort((a, b) => a.date.localeCompare(b.date));
-    return { version: 1, updated: new Date().toISOString(), snapshots: list.slice(-260) };
+    return { version: 1, source: source || '', updated: new Date().toISOString(), snapshots: list.slice(-260) };
   }
   g.KpiHistory = { snapshot, snapshotMl, merge, listDate };
 })(typeof window !== 'undefined' ? window : globalThis);

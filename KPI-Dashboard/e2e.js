@@ -8,7 +8,8 @@
 //   • related-data.json           (alleen voor buyer / coördinator per PO)
 //   • addreq-list.json            additionele requirements (documenten)
 //   • moederlijst-data.json       AFS: ontvangst, inspectie, shipments, ETD/ETA
-//   • e2e-history.json            momentopname per expeditingupload (trends)
+//   • e2e-history-expediting.json  meetmoment per upload expeditinglijst (trends)
+//   • e2e-history-moederlijst.json meetmoment per upload moederlijst (trends AFS)
 //
 // Alles wordt in de browser berekend. Elke grafiek volgt de filters bovenaan;
 // klikken op een leverancier, project of heatmapcel zet dat filter.
@@ -243,7 +244,7 @@
     return R;
   }
 
-  // Momentopnames (e2e-history.json) voor de huidige project-selectie
+  // Meetmomenten (e2e-history-expediting/-moederlijst.json) voor de huidige project-selectie
   function histSeries() {
     if (FILTER.sup || FILTER.b || FILTER.tc || !HIST.length) return null;      // momentopnames kennen alleen projecten
     return HIST.map(h => {
@@ -674,8 +675,12 @@
 
   async function init() {
     buildMains();
-    const [po, exp, rel, ar, ml, hist] = await Promise.all(['project-overview-data.json', 'expediting-data.json', 'related-data.json', 'addreq-list.json', 'moederlijst-data.json', 'e2e-history.json'].map(getJSON));
-    HIST = (hist && hist.snapshots) || [];
+    const [po, exp, rel, ar, ml, hExp, hMl] = await Promise.all(['project-overview-data.json', 'expediting-data.json', 'related-data.json', 'addreq-list.json', 'moederlijst-data.json',
+      'e2e-history-expediting.json', 'e2e-history-moederlijst.json'].map(getJSON));
+    // beide reeksen samenvoegen per datum (expediting → subs, moederlijst → ml)
+    const byDate = {};
+    [(hExp && hExp.snapshots) || [], (hMl && hMl.snapshots) || []].forEach(list => list.forEach(sn => { byDate[sn.date] = Object.assign(byDate[sn.date] || {}, sn); }));
+    HIST = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
     F = buildFacts({ po, exp, rel, ar, ml });
     const fmt = m => m && m.uploaded ? fmtD(new Date(m.uploaded).getTime()) : '—';
     $('e2eAsOf').innerHTML = `Data van: expediting ${fmt(exp && exp.meta)} · Project Overview ${fmt(po && po.meta)} · moederlijst ${fmt(ml && ml.meta)}`;
